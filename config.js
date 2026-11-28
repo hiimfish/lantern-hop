@@ -1,0 +1,109 @@
+// PROTOTYPE - NOT FOR PRODUCTION
+// Question: 背包拼圖的擺放選擇，能不能讓硬派近戰每一輪都打得不一樣？
+// Date: 2026-11-29
+// Every tuning value lives here, each with value, min, max and step. The game reads them live
+// through tune.<name> (index.html); the tweak panel, an add-on, writes them back here.
+// Distances are world pixels (the 320x180 pixel view; one tile is 16), times are seconds.
+window.CONFIG = {
+  seed: 1, // every gameplay random call reads rng(), seeded from this (or ?seed= in the address)
+  volume: { value: 0.5, min: 0, max: 1, step: 0.05 },
+
+  // ---- The bunny ----
+  playerSpeed:   { value: 74,   min: 40,  max: 140, step: 2 },    // px/s
+  playerHp:      { value: 6,    min: 2,   max: 20,  step: 1 },    // half-hearts (6 = 3 hearts)
+  invuln:        { value: 0.8,  min: 0.2, max: 2,   step: 0.05 }, // s of safety after a hit
+  dashSpeed:     { value: 235,  min: 100, max: 400, step: 5 },    // px/s
+  dashTime:      { value: 0.16, min: 0.06,max: 0.4, step: 0.01 }, // s
+  dashInvuln:    { value: 0.2,  min: 0,   max: 0.5, step: 0.01 }, // s untouchable from the dash's first frame
+  dashCooldown:  { value: 0.6,  min: 0.1, max: 2,   step: 0.05 }, // s
+
+  // ---- The big hammer ----
+  swingWindup:   { value: 0.17, min: 0.04,max: 0.6, step: 0.01 }, // s raised before the hit
+  swingActive:   { value: 0.09, min: 0.03,max: 0.3, step: 0.01 }, // s the head can hit
+  swingRecover:  { value: 0.24, min: 0.05,max: 0.8, step: 0.01 }, // s stuck after the hit
+  swingArc:      { value: 150,  min: 60,  max: 360, step: 5 },    // degrees
+  swingRange:    { value: 27,   min: 12,  max: 60,  step: 1 },    // px from the bunny
+  swingDamage:   { value: 3,    min: 1,   max: 20,  step: 1 },
+  knockback:     { value: 150,  min: 0,   max: 400, step: 10 },   // px/s pushed
+  hitstop:       { value: 0.055,min: 0,   max: 0.2, step: 0.005 },// s the world freezes on a hit
+  shake:         { value: 2,    min: 0,   max: 6,   step: 0.5 },  // px
+
+  // ---- Backpack items ----
+  burnDps:       { value: 2,    min: 0.5, max: 10,  step: 0.5 },  // damage per second
+  burnTime:      { value: 3,    min: 1,   max: 8,   step: 0.5 },  // s
+  burnSpreadRadius: { value: 24, min: 0,  max: 60,  step: 2 },    // px a burning foe sets others alight
+  burnSpreadEvery:  { value: 0.6, min: 0.2, max: 2, step: 0.1 },  // s
+  anvilDamage:   { value: 2,    min: 1,   max: 6,   step: 1 },
+  featherSwing:  { value: 0.25, min: 0.05,max: 0.6, step: 0.05 }, // swing time cut, fraction
+  featherDash:   { value: 0.3,  min: 0.05,max: 0.6, step: 0.05 }, // dash cooldown cut, fraction
+  frostSlow:     { value: 0.5,  min: 0.1, max: 0.9, step: 0.05 }, // speed cut, fraction
+  frostTime:     { value: 1.6,  min: 0.5, max: 5,   step: 0.1 },  // s
+  pickupRadius:  { value: 30,   min: 10,  max: 120, step: 5 },    // px coins fly in from
+  magnetPickup:  { value: 50,   min: 0,   max: 120, step: 5 },    // px added by the magnet
+  magnetKnock:   { value: 0.7,  min: 0,   max: 2,   step: 0.1 },  // knockback added, fraction
+  carrotHeal:    { value: 1,    min: 0,   max: 4,   step: 1 },    // half-hearts per cleared room
+  handleRange:   { value: 0.4,  min: 0.1, max: 1,   step: 0.05 }, // range added, fraction
+  bellEvery:     { value: 3,    min: 2,   max: 6,   step: 1 },    // every Nth swing
+  bellRadius:    { value: 44,   min: 20,  max: 90,  step: 2 },    // px
+  bellDamage:    { value: 3,    min: 1,   max: 10,  step: 1 },
+  thornHp:       { value: 2,    min: 1,   max: 6,   step: 1 },    // half-hearts
+  thornDash:     { value: 3,    min: 1,   max: 10,  step: 1 },    // damage a dash deals
+  oilLight:      { value: 0.35, min: 0.1, max: 1,   step: 0.05 }, // lantern radius added, fraction
+
+  // ---- Foes (floor 1 values; floors scale them) ----
+  floorHpScale:  { value: 0.3,  min: 0,   max: 1,   step: 0.05 }, // hp added per floor, fraction
+  floorSpeedScale: { value: 0.08, min: 0, max: 0.4, step: 0.02 }, // speed added per floor, fraction
+  mushHp:        { value: 7,    min: 1,   max: 40,  step: 1 },
+  mushSpeed:     { value: 24,   min: 5,   max: 80,  step: 1 },
+  mushWindup:    { value: 0.65, min: 0.2, max: 1.5, step: 0.05 },
+  mushRadius:    { value: 21,   min: 8,   max: 40,  step: 1 },
+  mushDamage:    { value: 1,    min: 1,   max: 6,   step: 1 },
+  beetleHp:      { value: 12,   min: 2,   max: 60,  step: 1 },
+  beetleSpeed:   { value: 20,   min: 5,   max: 80,  step: 1 },
+  beetleWindup:  { value: 0.7,  min: 0.2, max: 1.5, step: 0.05 },
+  beetleChargeSpeed: { value: 215, min: 80, max: 400, step: 5 },
+  beetleChargeTime:  { value: 0.55, min: 0.2, max: 1.5, step: 0.05 },
+  beetleDamage:  { value: 2,    min: 1,   max: 6,   step: 1 },
+  beetleStun:    { value: 1.0,  min: 0.2, max: 3,   step: 0.1 },
+  spitHp:        { value: 5,    min: 1,   max: 30,  step: 1 },
+  spitSpeed:     { value: 28,   min: 5,   max: 80,  step: 1 },
+  spitWindup:    { value: 0.55, min: 0.2, max: 1.5, step: 0.05 },
+  spitShotSpeed: { value: 95,   min: 30,  max: 250, step: 5 },
+  spitCooldown:  { value: 2.2,  min: 0.5, max: 6,   step: 0.1 },
+  spitDamage:    { value: 1,    min: 1,   max: 6,   step: 1 },
+  candleHp:      { value: 8,    min: 1,   max: 40,  step: 1 },
+  candleSpeed:   { value: 15,   min: 5,   max: 60,  step: 1 },
+  candleSummonEvery: { value: 4, min: 1,  max: 10,  step: 0.5 },
+  wispHp:        { value: 1,    min: 1,   max: 10,  step: 1 },
+  wispSpeed:     { value: 36,   min: 10,  max: 120, step: 2 },
+  wispDamage:    { value: 1,    min: 1,   max: 6,   step: 1 },
+  bossHp:        { value: 150,  min: 20,  max: 600, step: 10 },
+  bossSpeed:     { value: 28,   min: 5,   max: 80,  step: 1 },
+  coinDrop:      { value: 3,    min: 0,   max: 10,  step: 1 },    // carrot coins per foe
+
+  // ---- AI companions ----
+  allyHp:        { value: 5,    min: 1,   max: 20,  step: 1 },
+  allyDamage:    { value: 1,    min: 0,   max: 6,   step: 1 },
+  allySpeed:     { value: 66,   min: 20,  max: 140, step: 2 },
+  reviveWindow:  { value: 3,    min: 1,   max: 10,  step: 0.5 },  // s the bunny can be picked up
+  reviveTime:    { value: 1.1,  min: 0.3, max: 4,   step: 0.1 },  // s standing beside to revive
+
+  // ---- Darkness ----
+  lanternRadius: { value: 72,   min: 30,  max: 200, step: 2 },    // px
+  darkCamp:      { value: 0.3,  min: 0,   max: 1,   step: 0.05 }, // darkness alpha at the campfire
+  darkFloor1:    { value: 0.38, min: 0,   max: 1,   step: 0.02 },
+  darkFloor2:    { value: 0.64, min: 0,   max: 1,   step: 0.02 },
+  darkFloor3:    { value: 0.86, min: 0,   max: 1,   step: 0.02 },
+
+  // ---- Campfire upgrades (carrot coins, kept between runs) ----
+  costHp:        { value: 25,   min: 1,   max: 200, step: 1 },    // times the next level
+  costDmg:       { value: 40,   min: 1,   max: 200, step: 1 },
+  costDash:      { value: 30,   min: 1,   max: 200, step: 1 },
+
+  // The rooms of each floor, in order; 'boss' is the top. Kinds: mush, beetle, spit, candle.
+  encounters: [
+    [['mush', 'mush'], ['mush', 'mush', 'spit'], ['beetle', 'mush', 'spit'], ['beetle', 'spit', 'spit', 'mush']],
+    [['candle', 'mush', 'mush'], ['beetle', 'beetle', 'spit'], ['candle', 'spit', 'spit', 'mush'], ['beetle', 'candle', 'spit', 'mush', 'mush']],
+    [['beetle', 'beetle', 'spit', 'spit'], ['candle', 'candle', 'mush', 'mush', 'spit'], ['beetle', 'beetle', 'candle', 'spit', 'spit', 'mush'], ['boss']],
+  ],
+};

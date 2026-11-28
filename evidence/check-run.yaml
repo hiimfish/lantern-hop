@@ -1,0 +1,103 @@
+# The one-shot's small check (check-run/1).
+# Written by one-shot-check.sh --record: the results are /prototype's reading of
+# evidence/self-check.tsv; never edited by hand.
+kind: check-run/1
+engine: web
+browser: "HeadlessChrome/158.0.0.0"
+time: "2026-11-29 05:51:20"
+checks:
+  - id: boots
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: shot
+    result: pass
+    evidence:
+      - "evidence/play.png"
+  - id: outlines
+    result: pass
+    evidence:
+      - "evidence/figures.png"
+  - id: brief-words
+    result: pass
+    evidence:
+      - "evidence/brief-words.tsv"
+  - id: emoji
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: nearest-game
+    result: pass
+    evidence:
+      - "evidence/nearest-game.txt"
+brief_checklist:
+  - id: L1
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Look: 現代 16-bit 像素風，整數倍放大、關閉平滑。圓滾短胖的小動物，誇張巨大的武器。配色：主角奶油白配粉紅耳朵；夥伴暖橘與棕（狐狸、刺蝟、松鼠）；敵人紫黑、紅眼，攻擊前地面閃紅預警；地面從第 1 層暖色石磚＋苔綠，逐層變成深藍黑；強調色是燈籠暖黃。招牌細節：兔子背上的燈籠光圈是畫面最亮處，越往上越暗、光圈越重要。every figure drawn, no emoji, no plain circles. *(guessed)*"
+  - id: L2
+    result: pass
+    evidence: "evidence/nearest-game.txt"
+    item: "References: Sephiria（可愛角色、背包格子式 build、硬派 roguelite 戰鬥），只參考玩法方向。"
+  - id: L3
+    result: pass
+    evidence: "evidence/play.png"
+    item: "View: 2D · Camera: 俯視角，跟隨玩家"
+  - id: F1
+    result: pass
+    evidence: "config.js:104"
+    item: "3 層塔，每層 4～5 間房，第 3 層頂端頭目"
+  - id: F2
+    result: pass
+    evidence: "index.html:558"
+    item: "大武器近戰：前搖、分量、擊退、打擊停頓"
+  - id: F3
+    result: pass
+    evidence: "index.html:536"
+    item: "衝刺閃避（衝刺開頭即無敵）"
+  - id: F4
+    result: pass
+    evidence: "index.html:218"
+    item: "背包拼圖：5×4 格，道具有形狀可旋轉，相鄰加成（至少 8 種道具）"
+  - id: F5
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "4 種敵人，各自攻擊不同（近戰蘑菇、衝撞甲蟲、遠程吐刺蟲、召喚蠟燭靈）＋頭目"
+  - id: F6
+    result: pass
+    evidence: "index.html:1014"
+    item: "越往上越暗：燈籠光圈視野"
+  - id: F7
+    result: pass
+    evidence: "index.html:580"
+    item: "三位 AI 夥伴跟隨作戰、扶起倒地隊友 (thin stand-in)"
+  - id: F8
+    result: pass
+    evidence: "index.html:866"
+    item: "死亡保留胡蘿蔔幣，營火小型永久升級（存在瀏覽器）"
+  - id: S1
+    result: pass
+    evidence: "index.html:220"
+    item: "背包拼圖式 build · in the slice"
+  - id: S2
+    result: pass
+    evidence: "index.html:1014"
+    item: "越來越暗的地城 · in the slice"
+  - id: S3
+    result: pass
+    evidence: "index.html:580"
+    item: "四人合作 · thin stand-in *(guessed)*"
+  - id: M1
+    result: pass
+    evidence: "index.html:1317"
+    item: "0–10 秒：兔子在塔底營火旁點亮燈籠，三位夥伴跟上，地上提示 WASD／空白鍵。10–30 秒：第一間房兩隻慢吞吞的蘑菇蟲；大錘一擊有分量（停頓、震動、擊退），牠們攻擊前地面閃紅，學會衝刺閃避。30–50 秒：清房，門開，掉出一件 L 形「火石」；背包打開，把它擺在大錘旁，格子亮起「相鄰：攻擊附帶燃燒」。50–60 秒：下一間房一錘下去敵人著火延燒，核心樂趣第一次兌現。"
+  - id: C1
+    result: pass
+    evidence: "config.js:104"
+    item: "約 1 分半（第 1 層第 2～3 間房）出現會衝撞的甲蟲與遠程吐刺的敵人，不閃就掉一大截血；血量少、回血稀少。兔子倒下後夥伴有 3 秒能扶起，否則這輪結束。之後每層更暗、敵人更多，第 3 層頂端頭目。 *(provisional)*"
+measures:
+  - id: step-time
+    value: 1.100
+    unit: ms
+    by: browser
+    detail: "mean 0.015 ms, slowest 1.100 ms, 414 steps"
