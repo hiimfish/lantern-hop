@@ -55,6 +55,17 @@ window.CONFIG = {
   rewardDelay:   { value: 0.9,  min: 0.2, max: 3,   step: 0.1 },  // s after a clear before the reward cards open (coins fly in first)
   rewardCards:   { value: 3,    min: 1,   max: 3,   step: 1 },    // cards to pick one from
 
+  // ---- The cursed chest (a gamble after a clear) ----
+  chestChance:   { value: 0.4,  min: 0,   max: 1,   step: 0.05 }, // chance a cleared room holds one
+  chestElites:   { value: 3,    min: 1,   max: 6,   step: 1 },    // elite foes the curse lets out
+  eliteHp:       { value: 1.8,  min: 1,   max: 4,   step: 0.1 },  // elite hp, times normal
+  eliteSpeed:    { value: 0.15, min: 0,   max: 0.6, step: 0.05 }, // elite speed added, fraction
+  chestCoins:    { value: 15,   min: 0,   max: 60,  step: 1 },    // carrot coins when the curse is beaten
+  cometDamage:   { value: 2,    min: 1,   max: 8,   step: 1 },
+  cometRange:    { value: 0.3,  min: 0.1, max: 1,   step: 0.05 }, // range added, fraction
+  crownHealChance: { value: 0.25, min: 0, max: 1,   step: 0.05 }, // chance a kill heals half a heart
+  cloverCoins:   { value: 2,    min: 1,   max: 4,   step: 0.5 },  // coin drop multiplier
+
   // ---- Foes (floor 1 values; floors scale them) ----
   floorHpScale:  { value: 0.3,  min: 0,   max: 1,   step: 0.05 }, // hp added per floor, fraction
   floorSpeedScale: { value: 0.08, min: 0, max: 0.4, step: 0.02 }, // speed added per floor, fraction
@@ -97,8 +108,8 @@ window.CONFIG = {
   lanternRadius: { value: 72,   min: 30,  max: 200, step: 2 },    // px
   darkCamp:      { value: 0.3,  min: 0,   max: 1,   step: 0.05 }, // darkness alpha at the campfire
   darkFloor1:    { value: 0.38, min: 0,   max: 1,   step: 0.02 },
-  darkFloor2:    { value: 0.64, min: 0,   max: 1,   step: 0.02 },
-  darkFloor3:    { value: 0.86, min: 0,   max: 1,   step: 0.02 },
+  darkFloor2:    { value: 0.38, min: 0,   max: 1,   step: 0.02 },
+  darkFloor3:    { value: 0.38, min: 0,   max: 1,   step: 0.02 },
 
   // ---- Campfire upgrades (carrot coins, kept between runs) ----
   costHp:        { value: 25,   min: 1,   max: 200, step: 1 },    // times the next level
