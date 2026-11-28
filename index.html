@@ -419,7 +419,7 @@ function reset() {
     heroes: [], foes: [], shots: [], coins: [], parts: [], rings: [], nums: [], cam: { x: 0, y: 0 },
     hitstop: 0, shake: 0, banner: null, tip: { text: 'WASD 移動 · 空白鍵衝刺 · 走進上方的門開始闖塔', t: 99 },
     packOpen: false, held: null, campMenu: false, firstReward: true, firstPack: true, clearT: 0, winT: 0, endT: 0,
-    fadeIn: 0.5, banked: false, packHint: '', gainedCoins: 0 };
+    fadeIn: 0.5, banked: false, packHint: '', gainedCoins: 0, reward: null, rewardCards: null, rewardDelay: 0 };
   state.order = [[0, ...shuffled([1, 2, 3, 4, 5]).slice(0, 3)], shuffled([1, 2, 3, 4, 5]).slice(0, 4), shuffled([1, 2, 3, 4, 5]).slice(0, 4)];
   computeStats();
   state.heroes = ['bunny', 'fox', 'hedgehog', 'squirrel'].map(makeHero);
@@ -759,28 +759,45 @@ function updFoe(f, dt) {
 
 function roomClear() {
   room.locked = false; room.cleared = true;
-  state.hitstop = Math.max(state.hitstop, 0.15); state.shake = Math.max(state.shake, 3);
+  state.hitstop = Math.max(state.hitstop, tune.clearHitstop); state.shake = Math.max(state.shake, 3);
   SFX.clear(); state.clearT = 1.4;
   events.push({ type: 'clear', floor: state.floor, room: state.roomIdx });
   if (room.kind === 'boss') { state.winT = 2.5; return; }
   const P = player();
   if (S.carrotHeal && !P.downed && P.hp < P.maxHp) { P.hp = Math.min(P.maxHp, P.hp + S.carrotHeal); num(P.x, P.y - 20, '+' + S.carrotHeal, '#8cc05e'); }
   for (const h of state.heroes) if (h.downed && h.kind !== 'bunny') { h.downed = false; h.hp = 1; }
-  const cx = 11 * TS, cy = 7 * TS + 8;
-  const free = (x, y) => !solidAt(x, y) && !solidAt(x, y - 8);
-  if (state.firstReward) { room.peds = [{ x: cx, y: free(cx, cy) ? cy : cy + 40, type: 'fire' }]; state.firstReward = false; }
-  else {
-    const a = POOL[Math.floor(rng() * POOL.length)];
-    let b = a; while (b === a) b = POOL[Math.floor(rng() * POOL.length)];
-    let y = cy; if (!free(cx - 28, y) || !free(cx + 28, y)) y = cy + 40;
-    room.peds = [{ x: cx - 28, y, type: a }, { x: cx + 28, y, type: b }];
-  }
+  // The reward: a few cards to pick from, shown once the coins have flown in.
+  const left = POOL.slice(), cards = [];
+  if (state.firstReward) { cards.push('fire'); left.splice(left.indexOf('fire'), 1); }
+  while (cards.length < tune.rewardCards && left.length) cards.push(left.splice(Math.floor(rng() * left.length), 1)[0]);
+  state.rewardCards = cards; state.rewardDelay = tune.rewardDelay;
 }
 
 // ---- The backpack: drag pieces, rotate with R ----------------------------------------------
+// Two layouts: the plain backpack, and the reward screen (cards on the left, the backpack on the right).
 const BP = { x: 470, y: 180, cs: 64 };
 const TRAY = { x: 850, y: 180, w: 380, h: 300, cs: 40 };
 const TRASH = { x: 850, y: 510, w: 380, h: 80 };
+const GO = { x: 1010, y: 610, w: 230, h: 64 };
+const cardRect = i => ({ x: 40, y: 150 + i * 156, w: 420, h: 140 });
+function setLayout(reward) {
+  if (reward) { BP.x = 560; BP.y = 170; TRASH.x = 560; TRASH.y = 450; TRASH.w = 320; TRASH.h = 70; }
+  else { BP.x = 470; BP.y = 180; TRASH.x = 850; TRASH.y = 510; TRASH.w = 380; TRASH.h = 80; }
+}
+function openReward() {
+  state.reward = { cards: state.rewardCards, done: false };
+  state.rewardCards = null; setLayout(true);
+  state.packOpen = true; state.held = null;
+  if (state.firstReward) { state.firstReward = false; state.packHint = '點左邊的火石卡，拖到右邊大錘的旁邊，讓它亮起來！'; }
+  SFX.pick();
+}
+function pickCard(i) {
+  const r = state.reward, type = r && r.cards[i];
+  if (!type || state.held) return;
+  const cells = ITEMS[type].shape.map(c => c.slice()), [bw, bh] = bbox(cells);
+  state.held = { it: { type, cells }, from: 'card', orig: { cells: cells.map(c => c.slice()) }, ox: bw * BP.cs / 2, oy: bh * BP.cs / 2, card: i };
+  tone(520, 0.06, 'triangle', 0.15);
+}
 const trayPos = i => ({ x: TRAY.x + 20 + (i % 2) * 180, y: TRAY.y + 30 + Math.floor(i / 2) * 140 });
 const inRect = (r, x, y) => x >= r.x && y >= r.y && x <= r.x + r.w && y <= r.y + r.h;
 function addToTray(type) {
@@ -792,14 +809,16 @@ function cellsFit(cells, gx, gy) {
   for (const it of state.pack.items) for (const [x, y] of absCells(it)) occ.add(x + ',' + y);
   return cells.every(([x, y]) => { const X = gx + x, Y = gy + y; return X >= 0 && Y >= 0 && X < GRID_W && Y < GRID_H && !occ.has(X + ',' + Y); });
 }
-function openPack() { state.packOpen = true; state.held = null; }
+function openPack() { setLayout(false); state.packOpen = true; state.held = null; }
 function closePack() {
   if (state.held) dropHeld(true);
-  state.packOpen = false; computeStats();
+  state.packOpen = false; state.reward = null; setLayout(false); computeStats();
+  if (state.packHint) state.packHint = '';
 }
 function itemAtMouse() {
   const cx = Math.floor((mx - BP.x) / BP.cs), cy = Math.floor((my - BP.y) / BP.cs);
   for (const it of state.pack.items) if (absCells(it).some(([x, y]) => x === cx && y === cy)) return { it, from: 'grid' };
+  if (state.reward) return null;
   for (let i = 0; i < state.pack.tray.length; i++) {
     const t = state.pack.tray[i], p = trayPos(i), [bw, bh] = bbox(t.cells);
     const lx = Math.floor((mx - p.x) / TRAY.cs), ly = Math.floor((my - p.y) / TRAY.cs);
@@ -811,6 +830,13 @@ function updatePack() {
   if (state.held && (pressed('KeyR') || pressed('KeyQ'))) {
     const h = state.held; h.it.cells = rotateCells(h.it.cells);
     const [bw, bh] = bbox(h.it.cells); h.ox = bw * BP.cs / 2; h.oy = bh * BP.cs / 2; SFX.place();
+  }
+  if (state.reward && !state.held) {
+    for (let i = 0; i < 3; i++) if (pressed('Digit' + (i + 1))) pickCard(i);
+    if (mouseClick) {
+      for (let i = 0; i < state.reward.cards.length; i++) if (inRect(cardRect(i), mx, my)) { pickCard(i); return; }
+      if (inRect(GO, mx, my)) { closePack(); return; }
+    }
   }
   if (mouseClick && !state.held) {
     const f = itemAtMouse();
@@ -836,8 +862,13 @@ function dropHeld(forceBack) {
   const isHammer = it.type === 'hammer';
   if (!forceBack && cellsFit(it.cells, gx, gy)) {
     it.gx = gx; it.gy = gy; state.pack.items.push(it); SFX.place();
+    if (h.from === 'card') { state.reward.cards = []; state.reward.done = true; SFX.pick(); }
     computeStats();
-    if (state.packHint && it.on) state.packHint = '亮起來了！關上背包（Tab），去試試看';
+    if (state.packHint && it.on) state.packHint = '亮起來了！按「出發」或 Tab，去試試看';
+    return;
+  }
+  if (h.from === 'card') { // a card goes back to its place, or is let go in the bin
+    if (!forceBack && inRect(TRASH, mx, my)) { state.reward.cards = []; tone(120, 0.15, 'square', 0.15); }
     return;
   }
   if (!forceBack && !isHammer && inRect(TRASH, mx, my)) tone(120, 0.15, 'square', 0.15);
@@ -1155,8 +1186,14 @@ function drawItem(it, ox, oy, cs, on, alpha = 1) {
 }
 function drawPack() {
   ctx.fillStyle = 'rgba(12,8,22,0.88)'; ctx.fillRect(0, 0, W, H);
-  text('背包', W / 2, 54, 36, '#fff8e6');
-  text('拖曳擺放 · 拿著時按 R 旋轉 · 碰到大錘的道具會亮起來 · Tab 關閉', W / 2, 100, 18, '#e8d8c0');
+  if (state.reward) {
+    text('清除！選一個獎勵', W / 2, 50, 34, '#fff8e6');
+    text('點卡片（或按 1 2 3），拖進右邊的背包 · 拿著時按 R 旋轉 · 碰到大錘才會生效', W / 2, 92, 17, '#e8d8c0');
+    text('背包', BP.x + BP.cs * GRID_W / 2, 150, 20, '#ffd76b');
+  } else {
+    text('背包', W / 2, 54, 36, '#fff8e6');
+    text('拖曳擺放 · 拿著時按 R 旋轉 · 碰到大錘的道具會亮起來 · Tab 關閉', W / 2, 100, 18, '#e8d8c0');
+  }
   for (let y = 0; y < GRID_H; y++) for (let x = 0; x < GRID_W; x++) {
     const X = BP.x + x * BP.cs, Y = BP.y + y * BP.cs;
     ctx.fillStyle = '#3a2a40'; ctx.fillRect(X + 1, Y + 1, BP.cs - 2, BP.cs - 2);
@@ -1171,26 +1208,54 @@ function drawPack() {
       for (const [x, y] of h.it.cells) ctx.fillRect(BP.x + (gx + x) * BP.cs + 2, BP.y + (gy + y) * BP.cs + 2, BP.cs - 4, BP.cs - 4);
     }
   }
-  text('新道具', TRAY.x + TRAY.w / 2, TRAY.y - 20, 20, '#ffd76b');
-  ctx.strokeStyle = '#5a4a60'; ctx.lineWidth = 2; ctx.strokeRect(TRAY.x, TRAY.y, TRAY.w, TRAY.h);
-  state.pack.tray.forEach((t, i) => { const p = trayPos(i); drawItem(t, p.x, p.y, TRAY.cs, false); text(ITEMS[t.type].name, p.x + 60, p.y + 108, 16, '#fff8e6'); });
-  if (!state.pack.tray.length) text('（空的）', TRAY.x + TRAY.w / 2, TRAY.y + TRAY.h / 2, 16, '#8a7a90');
-  ctx.strokeStyle = '#7a3a44'; ctx.strokeRect(TRASH.x, TRASH.y, TRASH.w, TRASH.h);
-  text('丟掉：拖到這裡', TRASH.x + TRASH.w / 2, TRASH.y + TRASH.h / 2, 18, '#e89098');
-  text('效果', 40, 150, 22, '#ffd76b', 'left');
+  const R = state.reward;
+  ctx.strokeStyle = '#7a3a44'; ctx.lineWidth = 2; ctx.strokeRect(TRASH.x, TRASH.y, TRASH.w, TRASH.h);
+  text(R ? '丟掉／不拿：拖到這裡' : '丟掉：拖到這裡', TRASH.x + TRASH.w / 2, TRASH.y + TRASH.h / 2, 18, '#e89098');
+  // The build's numbers: right column on the reward screen, left column otherwise.
+  const ex = R ? 920 : 40, ew = R ? 18 : 22;
+  text('效果', ex, 150, ew, '#ffd76b', 'left');
   const flags = [S.burn && '燃燒', S.frost && '冰凍', S.bell && '震波', S.thornDash && '衝刺傷害'].filter(Boolean).join('、') || '無';
-  text(`傷害 ${S.dmg} · 範圍 ${Math.round(S.range)} · 揮速 ${Math.round(100 / S.swingMul)}%`, 40, 188, 16, '#fff8e6', 'left');
-  text(`特效：${flags}`, 40, 214, 16, '#fff8e6', 'left');
-  let y = 256;
+  text(`傷害 ${S.dmg} · 範圍 ${Math.round(S.range)} · 揮速 ${Math.round(100 / S.swingMul)}%`, ex, 186, 16, '#fff8e6', 'left');
+  text(`特效：${flags}`, ex, 212, 16, '#fff8e6', 'left');
+  let y = 252;
   for (const it of state.pack.items) {
     if (it.type === 'hammer') continue;
-    text(`${ITEMS[it.type].name}　${it.on ? '生效中' : '沒碰到大錘'}`, 40, y, 17, it.on ? '#ffd76b' : '#9a8aa0', 'left');
-    text(ITEMS[it.type].desc, 40, y + 22, 14, '#e8d8c0', 'left');
-    y += 50; if (y > 600) break;
+    text(`${ITEMS[it.type].name}　${it.on ? '生效中' : '沒碰到大錘'}`, ex, y, 16, it.on ? '#ffd76b' : '#9a8aa0', 'left');
+    if (!R) text(ITEMS[it.type].desc, ex, y + 22, 14, '#e8d8c0', 'left');
+    y += R ? 30 : 50; if (y > 590) break;
+  }
+  if (R) { // the cards, Sephiria-style on the left; the backpack they go into on the right
+    text('選一張', 250, 112, 22, '#ffd76b');
+    if (!R.cards.length) text(R.done ? '放好了！' : '這次不拿', 250, 300, 26, R.done ? '#8cc05e' : '#9a8aa0');
+    R.cards.forEach((type, i) => {
+      const r = cardRect(i), def = ITEMS[type], held = h && h.card === i, hov = !h && inRect(r, mx, my);
+      ctx.globalAlpha = held ? 0.35 : 1;
+      ctx.fillStyle = hov ? '#4a3a54' : '#3a2a40'; ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.strokeStyle = hov ? '#ffd76b' : '#6a5a74'; ctx.lineWidth = 3; ctx.strokeRect(r.x + 1.5, r.y + 1.5, r.w - 3, r.h - 3);
+      ctx.fillStyle = def.color; ctx.fillRect(r.x + 16, r.y + 16, 72, 72);
+      ctx.fillStyle = '#2b1d2f'; ctx.fillRect(r.x + 20, r.y + 20, 64, 64);
+      ctx.imageSmoothingEnabled = false; ctx.drawImage(SPR['i_' + type].img, r.x + 20, r.y + 20, 64, 64); ctx.imageSmoothingEnabled = true;
+      // the shape it takes in the backpack
+      for (const [cx, cy] of def.shape) { ctx.fillStyle = '#2b1d2f'; ctx.fillRect(r.x + 26 + cx * 16, r.y + 96 + cy * 16, 15, 15); ctx.fillStyle = def.color; ctx.fillRect(r.x + 28 + cx * 16, r.y + 98 + cy * 16, 11, 11); }
+      text(`${i + 1}　${def.name}`, r.x + 110, r.y + 36, 24, '#fff8e6', 'left');
+      const d = def.desc, cut = d.length > 15 ? (d.indexOf(' · ') > 0 && d.indexOf(' · ') < 18 ? d.indexOf(' · ') : 15) : d.length;
+      text(d.slice(0, cut).trim(), r.x + 110, r.y + 76, 16, '#e8d8c0', 'left');
+      if (cut < d.length) text(d.slice(cut).replace(/^ · /, '').trim(), r.x + 110, r.y + 102, 16, '#e8d8c0', 'left');
+      ctx.globalAlpha = 1;
+    });
+    ctx.fillStyle = '#3a2a40'; ctx.fillRect(GO.x, GO.y, GO.w, GO.h);
+    ctx.strokeStyle = inRect(GO, mx, my) ? '#ffd76b' : '#8cc05e'; ctx.lineWidth = 3; ctx.strokeRect(GO.x + 1.5, GO.y + 1.5, GO.w - 3, GO.h - 3);
+    text(R.cards.length ? '不拿，出發' : '出發', GO.x + GO.w / 2, GO.y + 24, 22, '#fff8e6');
+    text('（Tab）', GO.x + GO.w / 2, GO.y + 48, 14, '#a89ab0');
+  } else {
+    text('新道具', TRAY.x + TRAY.w / 2, TRAY.y - 20, 20, '#ffd76b');
+    ctx.strokeStyle = '#5a4a60'; ctx.lineWidth = 2; ctx.strokeRect(TRAY.x, TRAY.y, TRAY.w, TRAY.h);
+    state.pack.tray.forEach((t, i) => { const p = trayPos(i); drawItem(t, p.x, p.y, TRAY.cs, false); text(ITEMS[t.type].name, p.x + 60, p.y + 108, 16, '#fff8e6'); });
+    if (!state.pack.tray.length) text('（空的）', TRAY.x + TRAY.w / 2, TRAY.y + TRAY.h / 2, 16, '#8a7a90');
   }
   if (h) drawItem(h.it, mx - h.ox, my - h.oy, BP.cs, false, 0.9);
-  else { const f = itemAtMouse(); if (f) { text(ITEMS[f.it.type].name, BP.x + 160, 470, 20, '#ffd76b'); text(ITEMS[f.it.type].desc, BP.x + 160, 498, 15, '#fff8e6'); } }
-  if (state.packHint) text(state.packHint, W / 2, 650, 22, '#ffd76b');
+  else { const f = itemAtMouse(); if (f) { text(ITEMS[f.it.type].name, BP.x + 160, R ? 556 : 470, 20, '#ffd76b'); text(ITEMS[f.it.type].desc, BP.x + 160, R ? 584 : 498, 15, '#fff8e6'); } }
+  if (state.packHint) text(state.packHint, R ? 520 : W / 2, R ? 660 : 650, 20, '#ffd76b');
 }
 function drawCampMenu() {
   ctx.fillStyle = 'rgba(12,8,22,0.88)'; ctx.fillRect(0, 0, W, H);
@@ -1309,18 +1374,13 @@ const scenes = {
       state.rings = state.rings.filter(r => r.t > 0);
       // The bunny picks friends back up by standing beside them.
       if (!P.downed) for (const h of state.heroes) if (h !== P && h.downed && Math.hypot(h.x - P.x, h.y - P.y) < 14) { h.revT += dt; if (h.revT >= tune.reviveTime) revive(h); }
-      // Pedestals: walk onto one to take it.
-      for (const pd of room.peds) if (!P.downed && Math.hypot(pd.x - P.x, pd.y - P.y) < 10) {
-        addToTray(pd.type); SFX.pick();
-        for (const o of room.peds) if (o !== pd) puff(o.x, o.y - 8, '#9490ae', 8, 30);
-        room.peds = [];
-        if (state.firstPack) { state.firstPack = false; state.packHint = '把火石拖到大錘旁邊，讓它亮起來！'; }
-        openPack();
-        events.push({ type: 'pick', item: pd.type });
-        break;
+      // The reward cards open once the coins have flown in.
+      if (state.rewardCards && !P.downed) {
+        state.rewardDelay -= dt;
+        if (state.rewardDelay <= 0 && state.coins.length === 0) { openReward(); events.push({ type: 'reward', cards: state.reward.cards.slice() }); return; }
       }
       if (room.kind === 'camp' && pressed('KeyE') && Math.hypot(P.x - 11 * TS, P.y - 7 * TS) < 30) state.campMenu = true;
-      if (!room.locked && P.y < TS + 8 && P.x > 10 * TS && P.x < 12 * TS && !P.downed) { nextRoom(); return; }
+      if (!room.locked && !state.rewardCards && P.y < TS + 8 && P.x > 10 * TS && P.x < 12 * TS && !P.downed) { nextRoom(); return; }
       // Win and loss.
       if (state.winT > 0) { state.winT -= dt; if (state.winT <= 0) { bank(); scene = 'results'; events.push({ type: 'win' }); } }
       const alliesUp = state.heroes.some(h => h !== P && !h.downed);

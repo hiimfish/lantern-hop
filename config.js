@@ -50,6 +50,11 @@ window.CONFIG = {
   thornDash:     { value: 3,    min: 1,   max: 10,  step: 1 },    // damage a dash deals
   oilLight:      { value: 0.35, min: 0.1, max: 1,   step: 0.05 }, // lantern radius added, fraction
 
+  // ---- Room clear and its reward ----
+  clearHitstop:  { value: 0.06, min: 0,   max: 0.3, step: 0.01 }, // s the world freezes on the last kill of a room
+  rewardDelay:   { value: 0.9,  min: 0.2, max: 3,   step: 0.1 },  // s after a clear before the reward cards open (coins fly in first)
+  rewardCards:   { value: 3,    min: 1,   max: 3,   step: 1 },    // cards to pick one from
+
   // ---- Foes (floor 1 values; floors scale them) ----
   floorHpScale:  { value: 0.3,  min: 0,   max: 1,   step: 0.05 }, // hp added per floor, fraction
   floorSpeedScale: { value: 0.08, min: 0, max: 0.4, step: 0.02 }, // speed added per floor, fraction
