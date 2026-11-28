@@ -30,7 +30,7 @@ const W = 1280, H = 720;        // logical size; the pixel world is VW x VH scal
 const PIXEL = false;            // the world canvas is pixel-scaled itself; text stays sharp
 const FONT = '"Microsoft JhengHei","PingFang TC","Noto Sans TC","Noto Sans CJK TC",sans-serif';
 const TITLE = '提燈兔 Lantern Hop';
-const CONTROLS = ['WASD／方向鍵：移動', '滑鼠瞄準 · 左鍵或 J：揮大錘', '空白鍵：衝刺（一開始就無敵）',
+const CONTROLS = ['WASD／方向鍵：移動 · 沒有怪物時按住 Shift 奔跑', '滑鼠瞄準 · 左鍵或 J：揮錘（連按三段連擊）', '右鍵或 K 按住：蓄力重砸 · 空白鍵：衝刺',
   'Tab 或 I：背包（遊戲暫停）· 拖曳擺放 · R 旋轉', 'E：營火升級 · P：暫停 · M：靜音'];
 const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // a check may inject one
 const CHEAP = params.get('render') === 'cheap'; // a headless shot or check: 3D draws cheap; players never see it
@@ -74,16 +74,17 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => down.delete(e.code));
 addEventListener('pointerdown', () => startAudio());
-addEventListener('blur', () => { down.clear(); mouseDown = false; });
+addEventListener('blur', () => { down.clear(); mouseDown = false; mouseRight = false; });
 // The mouse, in logical (1280x720) coordinates.
+let mouseRight = false;
 let mx = W / 2, my = H / 2, mouseDown = false, mouseClick = false, mouseUp = false, mouseUsed = false;
 function toLogical(e) {
   const r = canvas.getBoundingClientRect();
   mx = (e.clientX - r.left) / r.width * W; my = (e.clientY - r.top) / r.height * H;
 }
 addEventListener('pointermove', e => { toLogical(e); mouseUsed = true; });
-addEventListener('pointerdown', e => { toLogical(e); if (e.button === 0) { mouseDown = true; mouseClick = true; mouseUsed = true; } });
-addEventListener('pointerup', e => { if (e.button === 0) { mouseDown = false; mouseUp = true; } });
+addEventListener('pointerdown', e => { toLogical(e); if (e.button === 0) { mouseDown = true; mouseClick = true; mouseUsed = true; } if (e.button === 2) { mouseRight = true; mouseUsed = true; } });
+addEventListener('pointerup', e => { if (e.button === 0) { mouseDown = false; mouseUp = true; } if (e.button === 2) mouseRight = false; });
 addEventListener('contextmenu', e => e.preventDefault());
 
 // ---- Audio: started on first input, mute on M --------------------------------------------
@@ -108,7 +109,7 @@ function tone(freq, dur, type = 'square', vol = 0.3, slide = 0) {
 }
 const SFX = {
   swing: () => tone(180, 0.1, 'triangle', 0.22, 0.4),
-  hit: () => { tone(90, 0.14, 'square', 0.3, 0.5); tone(240, 0.05, 'square', 0.15); },
+  hit: () => { tone(90, 0.14, 'square', 0.3, 0.5); tone(240, 0.05, 'square', 0.15); tone(52, 0.18, 'sine', 0.4, 0.6); },
   hurt: () => { tone(300, 0.25, 'sawtooth', 0.3, 0.3); },
   dash: () => tone(500, 0.08, 'triangle', 0.15, 2),
   slam: () => tone(70, 0.25, 'sawtooth', 0.28, 0.5),
@@ -465,13 +466,13 @@ function puff(x, y, col, n, spd = 40, life = 0.4, size = 1) {
     state.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: life * (0.6 + rng() * 0.6), max: life, col, size });
   }
 }
-function num(x, y, v, col = '#fff8e6') { state.nums.push({ x, y, v, t: 0.7, col }); }
+function num(x, y, v, col = '#fff8e6', big = false) { state.nums.push({ x, y, v, t: 0.7, col, big }); }
 function hurt(h, dmg) {
   if (h.downed || h.inv > 0) return false;
   h.hp -= dmg; h.inv = h.kind === 'bunny' ? tune.invuln : 0.5; h.flash = 0.15;
   num(h.x, h.y - 16, dmg, '#ff6070');
   puff(h.x, h.y - 6, '#ff8090', 6, 50);
-  if (h.kind === 'bunny') { state.hitstop = Math.max(state.hitstop, 0.08); state.shake = Math.max(state.shake, 3.5); SFX.hurt(); }
+  if (h.kind === 'bunny') { state.hitstop = Math.max(state.hitstop, tune.hurtHitstop); state.shake = Math.max(state.shake, 3.5); SFX.hurt(); }
   if (h.hp <= 0) {
     h.hp = 0; h.downed = true; h.revT = 0; h.swing = null; h.dash = 0;
     h.downT = h.kind === 'bunny' ? tune.reviveWindow : 0; SFX.down();
@@ -479,13 +480,17 @@ function hurt(h, dmg) {
   }
   return true;
 }
-function hitFoe(f, dmg, ang, knock, fromHammer) {
+function hitFoe(f, dmg, ang, knock, fromHammer, big) {
   if (f.dead) return;
-  f.hp -= dmg; f.flash = 0.1;
+  f.hp -= dmg; f.flash = 0.1; f.squash = 0.14;
   const kb = f.kind === 'boss' ? 0.15 : f.kind === 'beetle' ? 0.5 : 1;
   f.kx += Math.cos(ang) * knock * kb; f.ky += Math.sin(ang) * knock * kb;
-  num(f.x, f.y - 14, Math.round(dmg), fromHammer ? '#fff8e6' : '#ffd76b');
+  num(f.x, f.y - 14, Math.round(dmg), fromHammer ? (big ? '#ffd76b' : '#fff8e6') : '#ffd76b', big);
   puff(f.x, f.y - 5, '#fff8e6', 4, 60, 0.25);
+  if (fromHammer) for (let i = 0; i < (big ? 10 : 5); i++) { // sparks thrown the way the blow went
+    const a = ang + (rng() - 0.5) * 1.1, sp = 90 + rng() * 90;
+    state.parts.push({ x: f.x, y: f.y - 5, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.2, max: 0.2, col: i % 2 ? '#ffd76b' : '#fff8e6', size: big && i < 3 ? 2 : 1 });
+  }
   if (fromHammer) {
     if (S.burn) { if (f.burn <= 0) puff(f.x, f.y - 6, '#f4a33a', 6, 30); f.burn = tune.burnTime; }
     if (S.frost) f.slow = tune.frostTime;
@@ -558,41 +563,95 @@ function updPlayer(p, dt) {
     return;
   }
   const wantAtk = mouseDown || down.has('KeyJ');
-  if (!p.swing && wantAtk) {
-    const m = S.swingMul;
-    p.swing = { t: 0, aim: p.aim, id: ++swingId, wu: tune.swingWindup * m, ac: tune.swingActive, rc: tune.swingRecover * m, hit: new Set(), struck: false, side: p.face };
+  const wantHeavy = mouseRight || down.has('KeyK');
+  if (p.comboT > 0) p.comboT -= dt;
+  // Heavy: hold to charge, let go to slam.
+  if (!p.swing && wantHeavy) {
+    p.charge = (p.charge || 0) + dt;
+    if (p.charge >= tune.heavyChargeTime && !p.chargeFull) { p.chargeFull = true; tone(880, 0.1, 'square', 0.15); puff(p.x, p.y - 8, '#ffd76b', 10, 50, 0.3); }
+  } else if (p.charge > 0 && !wantHeavy) {
+    const k = Math.min(1, p.charge / tune.heavyChargeTime);
+    p.charge = 0; p.chargeFull = false;
+    if (k >= 0.3) startSwing(p, 'heavy', k);
   }
-  const sp = tune.playerSpeed * (p.swing ? 0.35 : 1);
+  // The combo: swing left, swing right, then fling it out ahead; holding the button chains it.
+  if (!p.swing && !(p.charge > 0) && wantAtk) {
+    const stage = p.comboT > 0 ? (p.comboStage + 1) % 3 : 0;
+    startSwing(p, ['sweep', 'back', 'fling'][stage], stage);
+  }
+  const slow = p.charge > 0 ? tune.heavyMoveSlow : p.swing ? tune.attackMoveSpeed : 1; // 1 = no slowdown
+  // Shift runs, but only with no foes left in the room.
+  const run = (down.has('ShiftLeft') || down.has('ShiftRight')) && !p.swing && !(p.charge > 0) && state.foes.length === 0;
+  if (run && il && rng() < 0.3) state.parts.push({ x: p.x, y: p.y, vx: -ix * 20, vy: -iy * 20, life: 0.3, max: 0.3, col: '#c8b090', size: 1 });
+  const sp = tune.playerSpeed * slow * (run ? tune.sprintMul : 1);
   moveBody(p, ix * sp * dt, iy * sp * dt);
   p.moving = il > 0; if (p.moving) p.walkT += dt;
   if (p.swing) updSwing(p, dt);
 }
+function startSwing(p, kind, v) {
+  const m = S.swingMul;
+  const T = { sweep: [tune.swingWindup, tune.swingActive, tune.swingRecover], back: [tune.combo2Windup, tune.combo2Active, tune.combo2Recover],
+    fling: [tune.combo3Windup, tune.combo3Active, tune.combo3Recover], heavy: [0.06, 0.1, tune.heavyRecover] }[kind];
+  p.swing = { kind, t: 0, aim: p.aim, id: ++swingId, wu: T[0] * m, ac: T[1], rc: T[2] * m, hit: new Set(), struck: false,
+    side: kind === 'back' ? -p.face : p.face, stage: kind === 'heavy' ? -1 : v, power: kind === 'heavy' ? v : 1 };
+}
 function updSwing(p, dt) {
   const s = p.swing; s.t += dt;
+  const aoe = s.kind === 'heavy', fling = s.kind === 'fling';
   if (!s.struck && s.t >= s.wu) {
-    s.struck = true; SFX.swing(); p.swingCount++;
-    events.push({ type: 'swing' });
+    s.struck = true; p.swingCount++;
+    events.push({ type: 'swing', kind: s.kind });
+    if (!fling) moveBody(p, Math.cos(s.aim) * 4, Math.sin(s.aim) * 4); // a small step into the blow
+    if (fling) { SFX.swing(); tone(120, 0.2, 'sawtooth', 0.2, 0.5); state.shake = Math.max(state.shake, 2.5); }
+    if (aoe) { // the heavy slam lands: everything in the ring is hit at once
+      const R = tune.heavyRadius * (0.6 + 0.4 * s.power);
+      const cx = p.x + Math.cos(s.aim) * 6, cy = p.y - 4 + Math.sin(s.aim) * 6;
+      state.rings.push({ x: cx, y: cy, r: 4, max: R, t: 0.3, col: '255,248,230' });
+      puff(cx, cy, '#c8b090', 24, 100, 0.45, 2);
+      SFX.slam(); tone(48, 0.35, 'sine', 0.45, 0.5);
+      state.shake = Math.max(state.shake, 3 + 3 * s.power);
+      state.flash = 0.05 + 0.1 * s.power;
+      const mul = 1 + (tune.heavyDamageMul - 1) * s.power;
+      const knock = tune.heavyKnock * S.knock / tune.knockback;
+      let hits = 0;
+      for (const f of state.foes) {
+        if (f.spawn > 0 || f.dead) continue;
+        const dx = f.x - cx, dy = f.y - 4 - cy;
+        if (Math.hypot(dx, dy) > R + f.r) continue;
+        s.hit.add(f); hits++;
+        hitFoe(f, Math.round(S.dmg * mul), Math.atan2(dy, dx), knock, true, true);
+      }
+      if (hits) SFX.hit();
+    } else if (!fling) SFX.swing();
     if (S.bell && p.swingCount % tune.bellEvery === 0) shockwave(p);
   }
-  if (s.t >= s.wu && s.t <= s.wu + s.ac) {
+  if (!aoe && s.t >= s.wu && s.t <= s.wu + s.ac) {
     let hits = 0;
-    const half = tune.swingArc * Math.PI / 360;
+    // The fling lunges forward and reaches further in a narrower cone.
+    if (fling) moveBody(p, Math.cos(s.aim) * tune.combo3Lunge / s.ac * STEP, Math.sin(s.aim) * tune.combo3Lunge / s.ac * STEP);
+    const half = (fling ? tune.combo3Arc : tune.swingArc) * Math.PI / 360;
+    const range = S.range * (fling ? tune.combo3Reach : 1);
+    const mul = fling ? tune.combo3DamageMul : s.kind === 'back' ? tune.combo2DamageMul : 1;
+    const knock = fling ? tune.combo3Knock * S.knock / tune.knockback : S.knock;
     for (const f of state.foes) {
       if (f.spawn > 0 || f.dead || s.hit.has(f)) continue;
       const dx = f.x - p.x, dy = (f.y - 4) - (p.y - 5), d = Math.hypot(dx, dy);
-      if (d > S.range + f.r) continue;
+      if (d > range + f.r) continue;
       if (Math.abs(angDiff(Math.atan2(dy, dx), s.aim)) > half && d > f.r + 7) continue;
       s.hit.add(f); hits++;
-      hitFoe(f, S.dmg, Math.atan2(dy, dx), S.knock, true);
+      hitFoe(f, Math.round(S.dmg * mul), Math.atan2(dy, dx), knock, true, fling);
     }
     if (hits) {
       SFX.hit();
       const killed = state.foes.some(f => f.dead && s.hit.has(f));
-      state.hitstop = Math.max(state.hitstop, killed ? tune.hitstop * 2 : tune.hitstop);
+      state.hitstop = Math.max(state.hitstop, tune.hitstop);
       state.shake = Math.max(state.shake, tune.shake + (killed ? 1 : 0));
     }
   }
-  if (s.t >= s.wu + s.ac + s.rc) p.swing = null;
+  if (s.t >= s.wu + s.ac + s.rc) { // the combo window opens after each blow but the fling
+    p.comboStage = s.stage; p.comboT = s.kind === 'sweep' || s.kind === 'back' ? tune.comboWindow : 0;
+    p.swing = null;
+  }
 }
 
 // The AI companions: fight, follow, and pick the fallen back up.
@@ -664,7 +723,7 @@ function revive(h) {
 // Foes: each kind attacks its own way, always with a red warning first.
 function updFoe(f, dt) {
   if (f.spawn > 0) { f.spawn -= dt; return; }
-  f.flash = Math.max(0, f.flash - dt);
+  f.flash = Math.max(0, f.flash - dt); if (f.squash > 0) f.squash -= dt;
   if (f.burn > 0) {
     f.burn -= dt; f.hp -= tune.burnDps * S.burnMul * dt; f.burnTick -= dt;
     if (rng() < 0.3) state.parts.push({ x: f.x + (rng() - 0.5) * 8, y: f.y - 6 - rng() * 6, vx: 0, vy: -20, life: 0.35, max: 0.35, col: rng() < 0.5 ? '#f4a33a' : '#ffd76b', size: 1 });
@@ -962,17 +1021,45 @@ function sprAt(s, x, y, flip, flash) { // x, y: the feet, in world pixels
 function shadow(x, y, ww) { w.fillStyle = 'rgba(20,10,30,0.35)'; w.fillRect(Math.round(x - state.cam.x - ww / 2), Math.round(y - state.cam.y - 1), ww, 2); }
 function hammerAngle(p) {
   const s = p.swing;
-  if (!s) return -Math.PI / 2 + p.face * 0.75 + Math.sin(state.t * 3) * 0.03;
+  if (!s) {
+    if (p.charge > 0) return p.aim + Math.PI + Math.sin(state.t * (p.chargeFull ? 45 : 14)) * (p.chargeFull ? 0.12 : 0.06); // raised behind, shaking
+    return -Math.PI / 2 + p.face * 0.75 + Math.sin(state.t * 3) * 0.03;
+  }
   const A = s.aim, side = s.side;
+  if (s.kind === 'fling') { // pulled far back, then flung out straight ahead
+    if (s.t < s.wu) return A + Math.PI - side * (0.4 + 0.3 * s.t / s.wu);
+    if (s.t < s.wu + s.ac) return A + Math.PI - side * 0.7 - side * (Math.PI - 0.7) * (s.t - s.wu) / s.ac;
+    return A;
+  }
+  if (s.kind === 'heavy') { // up over the head and straight down
+    const back = A + Math.PI;
+    if (s.t < s.wu) return back - side * 0.3 * s.t / s.wu;
+    if (s.t < s.wu + s.ac) return back - side * 0.3 + side * (Math.PI + 0.3) * (s.t - s.wu) / s.ac;
+    return A;
+  }
   if (s.t < s.wu) return A - side * (1.3 + 0.8 * s.t / s.wu);
   if (s.t < s.wu + s.ac) return A - side * 2.1 + side * 3.4 * (s.t - s.wu) / s.ac;
   return A + side * 1.3;
 }
 function drawHammer(p) {
   const a = hammerAngle(p), cx = Math.round(p.x - state.cam.x + p.face * 3), cy = Math.round(p.y - state.cam.y - 6);
-  w.save(); w.translate(cx, cy); w.rotate(a + Math.PI / 2); w.drawImage(SPR.hammer.img, -3, -13); w.restore();
   const s = p.swing;
-  if (s && s.t >= s.wu && s.t < s.wu + s.ac + 0.06) { // the swoosh
+  // Flung out: the hammer leaves the paws and reaches further ahead for a moment.
+  const out = s && s.kind === 'fling' && s.t >= s.wu ? Math.round(8 * Math.max(0, 1 - (s.t - s.wu - s.ac) / s.rc)) : 0;
+  w.save(); w.translate(cx + Math.round(Math.cos(a) * out), cy + Math.round(Math.sin(a) * out)); w.rotate(a + Math.PI / 2); w.drawImage(SPR.hammer.img, -3, -13); w.restore();
+  if (s && s.kind === 'fling' && s.t >= s.wu && s.t < s.wu + s.ac + 0.08) { // a long streak straight ahead
+    const k = Math.min(1, (s.t - s.wu) / s.ac), len = S.range * tune.combo3Reach * k;
+    w.save(); w.translate(cx, cy + 1); w.rotate(s.aim);
+    w.fillStyle = 'rgba(255,248,230,0.85)'; w.fillRect(4, -2, len, 3);
+    w.fillStyle = 'rgba(255,215,107,0.7)'; w.fillRect(6, -4, len * 0.8, 1); w.fillRect(6, 3, len * 0.8, 1);
+    w.restore();
+  }
+  if (p.charge > 0) { // the charge fills a ring round the bunny
+    const k = Math.min(1, p.charge / tune.heavyChargeTime);
+    w.strokeStyle = p.chargeFull ? (Math.floor(state.t * 20) % 2 ? '#fff8e6' : '#ffd76b') : 'rgba(255,215,107,0.8)'; w.lineWidth = 1;
+    w.beginPath(); w.arc(cx, cy + 3, 11, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); w.stroke();
+  }
+  if (s && (s.kind === 'sweep' || s.kind === 'back') && s.t >= s.wu && s.t < s.wu + s.ac + 0.06) { // the swoosh
     const k = Math.min(1, (s.t - s.wu) / s.ac), a0 = s.aim - s.side * 2.1, a1 = a0 + s.side * 3.4 * k;
     w.strokeStyle = 'rgba(255,248,230,0.85)'; w.lineWidth = 3;
     w.beginPath(); w.arc(cx, cy + 1, S.range * 0.8, Math.min(a0, a1), Math.max(a0, a1)); w.stroke();
@@ -1009,7 +1096,13 @@ function drawFoe(f) {
   let x = f.x;
   if (f.st === 'wind' && f.kind !== 'boss') x += (Math.floor(state.t * 30) % 2) ? 1 : -1; // shiver before it hits
   if (f.elite) for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) sprAt(s, x + ox, f.y + bob + oy, f.face < 0, 'red');
-  const [sx, sy] = sprAt(s, x, f.y + bob, f.face < 0, f.flash > 0);
+  let sx, sy;
+  if (f.squash > 0) { // squashed by the blow, then springing back
+    const k = f.squash / 0.14, ww = Math.round(s.w * (1 + 0.3 * k)), hh = Math.round(s.h * (1 - 0.25 * k));
+    sx = Math.round(x - state.cam.x - s.w / 2); sy = Math.round(f.y + bob - state.cam.y - s.h);
+    const dx = Math.round(x - state.cam.x - ww / 2), dy = Math.round(f.y + bob - state.cam.y - hh), img = f.flash > 0 ? s.white : s.img;
+    if (f.face < 0) { w.save(); w.translate(dx + ww, dy); w.scale(-1, 1); w.drawImage(img, 0, 0, ww, hh); w.restore(); } else w.drawImage(img, dx, dy, ww, hh);
+  } else [sx, sy] = sprAt(s, x, f.y + bob, f.face < 0, f.flash > 0);
   if (f.slow > 0) { w.fillStyle = 'rgba(124,196,234,0.55)'; w.fillRect(sx, sy + s.h - 3, s.w, 3); }
   if (f.kind === 'candle') { // its live flame
     const fl = Math.floor(state.t * 12 + f.bob) % 3;
@@ -1138,7 +1231,7 @@ function drawWorld() {
     if (s.kind === 'spike') { w.fillStyle = '#2b1d2f'; w.fillRect(sx - 2, sy - 2, 4, 4); w.fillStyle = '#e8434a'; w.fillRect(sx - 1, sy - 1, 2, 2); w.fillStyle = '#ffb0b8'; w.fillRect(sx - 1, sy - 1, 1, 1); }
     else { w.fillStyle = '#2b1d2f'; w.fillRect(sx - 2, sy - 2, 4, 4); w.fillStyle = '#cf8f4f'; w.fillRect(sx - 1, sy - 1, 2, 2); w.fillStyle = '#5b3a28'; w.fillRect(sx - 1, sy - 2, 2, 1); }
   }
-  for (const r of state.rings) { w.strokeStyle = `rgba(255,215,107,${r.t / 0.3})`; w.lineWidth = 2; w.beginPath(); w.arc(r.x - cam.x, r.y - cam.y, r.r, 0, Math.PI * 2); w.stroke(); }
+  for (const r of state.rings) { w.strokeStyle = `rgba(${r.col || '255,215,107'},${r.t / 0.3})`; w.lineWidth = 2; w.beginPath(); w.arc(r.x - cam.x, r.y - cam.y, r.r, 0, Math.PI * 2); w.stroke(); }
   for (const p of state.parts) { w.fillStyle = p.col; w.globalAlpha = Math.max(0, Math.min(1, p.life / p.max * 1.5)); w.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), p.size, p.size); }
   w.globalAlpha = 1;
   drawDark();
@@ -1204,11 +1297,11 @@ function drawHud() {
   }
   for (const n of state.nums) {
     const [sx, sy] = worldToScreen(n.x, n.y - (0.7 - n.t) * 14);
-    text(String(n.v), sx, sy, 20, n.col);
+    text(String(n.v), sx, sy, n.big ? 30 : 20, n.col);
   }
   if (state.pack.tray.length && !state.packOpen) text('背包裡有新道具：按 Tab 擺放', W / 2, 600, 20, '#ffd76b');
   if (state.tip && state.tip.t > 0) text(state.tip.text, W / 2, 690, 20, '#fff8e6');
-  else text('Tab 背包 · 空白鍵 衝刺 · 左鍵 揮錘', W / 2, 696, 15, '#a89ab0');
+  else text('Tab 背包 · 空白鍵 衝刺 · 左鍵 連擊 · 右鍵按住 蓄力重砸', W / 2, 696, 15, '#a89ab0');
   if (state.banner && state.banner.t > 0) {
     ctx.globalAlpha = Math.min(1, state.banner.t);
     text(state.banner.text, W / 2, 230, 48, '#fff8e6');
@@ -1220,6 +1313,7 @@ function drawHud() {
     text('兔兔倒下了！夥伴正趕來扶你', W / 2, 330, 30, '#ff8090');
     text(`${P.downT.toFixed(1)} 秒`, W / 2, 372, 24, '#fff8e6');
   }
+  if (state.flash > 0) { ctx.fillStyle = `rgba(255,248,230,${Math.min(0.35, state.flash * 2)})`; ctx.fillRect(0, 0, W, H); }
   if (state.fadeIn > 0) { ctx.fillStyle = `rgba(8,6,20,${Math.min(1, state.fadeIn / 0.35)})`; ctx.fillRect(0, 0, W, H); }
 }
 function drawItem(it, ox, oy, cs, on, alpha = 1) {
@@ -1403,7 +1497,7 @@ const scenes = {
       state.nums.forEach(n => n.t -= dt); state.nums = state.nums.filter(n => n.t > 0);
       if (state.hitstop > 0) { state.hitstop -= dt; return; }
       state.t += dt; state.roomT += dt; if (state.floor > 0) state.runT += dt;
-      state.shake *= 0.85;
+      state.shake *= 0.85; if (state.flash > 0) state.flash -= dt;
       if (state.clearT > 0) state.clearT -= dt;
       updPlayer(P, dt);
       state.heroes.forEach((a, i) => { if (i > 0) updAlly(a, i, dt); });

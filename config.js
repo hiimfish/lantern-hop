@@ -25,8 +25,34 @@ window.CONFIG = {
   swingRange:    { value: 27,   min: 12,  max: 60,  step: 1 },    // px from the bunny
   swingDamage:   { value: 3,    min: 1,   max: 20,  step: 1 },
   knockback:     { value: 150,  min: 0,   max: 400, step: 10 },   // px/s pushed
-  hitstop:       { value: 0.055,min: 0,   max: 0.2, step: 0.005 },// s the world freezes on a hit
+  hitstop:       { value: 0,min: 0,   max: 0.2, step: 0.005 },// s the world freezes on a hit
   shake:         { value: 2,    min: 0,   max: 6,   step: 0.5 },  // px
+  hurtHitstop:   { value: 0,    min: 0,   max: 0.2, step: 0.01 }, // s the world freezes when the bunny is hit
+
+  // ---- The combo: swing left (the values above), swing right, fling it out ahead ----
+  comboWindow:   { value: 0.35, min: 0.1, max: 1,   step: 0.05 }, // s after a blow to chain the next
+  attackMoveSpeed: { value: 0.7, min: 0,  max: 1,   step: 0.05 }, // speed while swinging, fraction (1 = no slowdown)
+  sprintMul:     { value: 1.6,  min: 1,   max: 3,   step: 0.1 },  // Shift run speed, times walking; only with no foes in the room
+  combo2Windup:  { value: 0.1,  min: 0.03,max: 0.4, step: 0.01 },
+  combo2Active:  { value: 0.08, min: 0.03,max: 0.3, step: 0.01 },
+  combo2Recover: { value: 0.2,  min: 0.05,max: 0.6, step: 0.01 },
+  combo2DamageMul: { value: 1,  min: 0.5, max: 3,   step: 0.1 },
+  combo3Windup:  { value: 0.22, min: 0.05,max: 0.6, step: 0.01 },
+  combo3Active:  { value: 0.08, min: 0.03,max: 0.3, step: 0.01 },
+  combo3Recover: { value: 0.38, min: 0.1, max: 1,   step: 0.02 },
+  combo3DamageMul: { value: 1.8, min: 1,  max: 4,   step: 0.1 },
+  combo3Reach:   { value: 1.6,  min: 1,   max: 3,   step: 0.1 },  // the fling's reach, times the swing's range
+  combo3Arc:     { value: 70,   min: 20,  max: 180, step: 5 },    // degrees, the fling's cone
+  combo3Lunge:   { value: 12,   min: 0,   max: 40,  step: 1 },    // px the bunny lunges forward
+  combo3Knock:   { value: 260,  min: 0,   max: 500, step: 10 },
+
+  // ---- The heavy slam: hold to charge ----
+  heavyChargeTime: { value: 0.7, min: 0.2, max: 2,  step: 0.05 }, // s to full power
+  heavyDamageMul:  { value: 3,   min: 1,   max: 6,  step: 0.1 },  // at full power
+  heavyRadius:     { value: 46,  min: 16,  max: 90, step: 2 },    // px at full power
+  heavyKnock:      { value: 320, min: 0,   max: 600, step: 10 },
+  heavyRecover:    { value: 0.45, min: 0.1, max: 1.2, step: 0.05 },
+  heavyMoveSlow:   { value: 0.6, min: 0,   max: 1,  step: 0.05 },  // speed while charging, fraction (1 = no slowdown)
 
   // ---- Backpack items ----
   burnDps:       { value: 2,    min: 0.5, max: 10,  step: 0.5 },  // damage per second
@@ -51,7 +77,7 @@ window.CONFIG = {
   oilLight:      { value: 0.35, min: 0.1, max: 1,   step: 0.05 }, // lantern radius added, fraction
 
   // ---- Room clear and its reward ----
-  clearHitstop:  { value: 0.06, min: 0,   max: 0.3, step: 0.01 }, // s the world freezes on the last kill of a room
+  clearHitstop:  { value: 0, min: 0,   max: 0.3, step: 0.01 }, // s the world freezes on the last kill of a room
   rewardDelay:   { value: 0.9,  min: 0.2, max: 3,   step: 0.1 },  // s after a clear before the reward cards open (coins fly in first)
   rewardCards:   { value: 3,    min: 1,   max: 3,   step: 1 },    // cards to pick one from
 
