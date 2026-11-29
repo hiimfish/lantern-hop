@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="提燈兔">
 <meta name="theme-color" content="#0b0814">
 <!-- The build this page is: "dev" here; tools/deploy-lantern-hop.sh stamps it and version.json in dist/, and update-check.js compares them. -->
-<meta name="build" content="20261129-152316">
+<meta name="build" content="20261129-152605">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="icon" href="assets/icon-192.png">
 <title>提燈兔 Lantern Hop</title>
@@ -546,7 +546,7 @@ function genTry(f, force) {
   }
   if (f === 3 && !force) { // past the queen: the treasure room, through a doorway that opens when she falls
     const d = roomBeside(goal), t = add(goal.x + DIRS[d][0], goal.y + DIRS[d][1]);
-    Object.assign(t, { kind: 'treasure', tpl: 0, off: true, chest: { x: t.ox + 11 * TS, y: t.oy + 7 * TS + 12, kind: 'final', open: false } });
+    Object.assign(t, { kind: 'treasure', tpl: 0, off: true, chest: { x: t.ox + 11 * TS + 8, y: t.oy + 10 * TS, kind: 'final', open: false } });
     goal.links[d] = t; t.links[OPP[d]] = goal;
   }
   return { w: GW, h: GH, cells, start, goal };
@@ -583,6 +583,8 @@ function buildWorld(cells, cols, rows, pal) {
     open(c, d, ps); open(o, OPP[d], ps); c.pass[d] = ps; o.pass[OPP[d]] = ps; wd.passes.push(ps);
   }
   for (const c of cells) if (c.pillars) for (const pl of c.pillars) if (!pl.gone) grid[pl.ty * TW + pl.tx] = 2;
+  for (const c of cells) if (c.kind === 'start' || c.kind === 'treasure') // the goddess is solid stone, 3 x 3 tiles
+    for (let y = 4; y <= 6; y++) for (let x = 10; x <= 12; x++) grid[(c.y * SYT + y) * TW + c.x * SXT + x] = 2;
   for (const ps of wd.passes) {
     const xs = ps.tiles.map(t => t[0]), ys = ps.tiles.map(t => t[1]);
     ps.box = [Math.min(...xs) * TS, Math.min(...ys) * TS, (Math.max(...xs) + 1) * TS, (Math.max(...ys) + 1) * TS];
@@ -1613,7 +1615,31 @@ function drawPillar(pl) {
   if (pl.lit && Math.floor(state.t * 4) % 2) { w.fillStyle = '#fff8e6'; w.fillRect(sx - 1, sy - 16, 2, 6); }
 }
 const ALTAR = [5 * TS + 8, 5 * TS + 12];
-const STATUE = [11 * TS, 5 * TS + 10];
+const STATUE = [11 * TS + 8, 7 * TS]; // the goddess's feet: she stands on tiles 10-12 across, 4-6 down
+function drawStatue(x, y) { // the goddess, three tiles across: a pedestal, wings, hands together, a halo
+  const cx = Math.round(x - state.cam.x), by = Math.round(y - state.cam.y);
+  const R = (c, X, Y, ww, hh) => { w.fillStyle = c; w.fillRect(cx + X, by + Y, ww, hh); };
+  shadow(x, y + 1, 46);
+  R('#2b1d2f', -24, -10, 48, 10); R('#9490ae', -23, -9, 46, 3); R('#737c8e', -23, -6, 46, 5); // pedestal
+  R('#2b1d2f', -20, -14, 40, 4); R('#c4c0d8', -19, -13, 38, 3);
+  for (const sg of [-1, 1]) { // wings, folded behind
+    const X = sg < 0 ? -23 : 13;
+    R('#2b1d2f', X, -42, 10, 24); R('#ccd3de', X + 1, -41, 8, 22);
+    for (let k = 0; k < 4; k++) R('#9490ae', X + 1, -37 + k * 5, 8, 1);
+    R('#2b1d2f', sg < 0 ? X : X + 8, -46, 2, 5);
+  }
+  for (let i = 0; i < 24; i++) { // the robe, wider toward the hem
+    const half = Math.round(15 - i * 0.38), yy = -15 - i;
+    R('#2b1d2f', -half - 1, yy, half * 2 + 2, 1); R('#ccd3de', -half, yy, half * 2, 1);
+    R('#9490ae', -half, yy, 2, 1); R('#e8ecf2', half - 3, yy, 2, 1);
+  }
+  R('#9490ae', -6, -34, 1, 18); R('#9490ae', 5, -34, 1, 18); R('#9490ae', 0, -30, 1, 14); // folds
+  R('#2b1d2f', -5, -34, 10, 6); R('#e8ecf2', -4, -33, 8, 4); R('#9490ae', -1, -33, 1, 4); // hands together
+  for (let a = 0; a < 40; a++) { const t = a / 40 * Math.PI * 2; R('#ffd76b', Math.round(Math.cos(t) * 10), Math.round(-44 + Math.sin(t) * 9), 1, 1); } // halo
+  R('#2b1d2f', -6, -50, 12, 12); R('#e8ecf2', -5, -49, 10, 10); // head
+  R('#9490ae', -5, -49, 2, 10); R('#9490ae', 3, -49, 2, 10); R('#9490ae', -5, -49, 10, 2); // veil
+  R('#737c8e', -3, -44, 2, 1); R('#737c8e', 1, -44, 2, 1); // eyes closed
+}
 function drawPed(p) {
   const sx = Math.round(p.x - state.cam.x), sy = Math.round(p.y - state.cam.y);
   w.fillStyle = '#2b1d2f'; w.fillRect(sx - 7, sy - 4, 14, 6);
@@ -1636,7 +1662,7 @@ function lights() { // light sources in world pixels: [x, y, radius]
   for (const ps of world.passes) if (ps.exit && !passShut(ps)) L.push([ps.cx, ps.cy, 26]);
   if (room.kind === 'camp') L.push([ALTAR[0], ALTAR[1] - 12, state.offered ? 40 : 30]);
   for (const c of world.cells) { // what glows in every room, seen through the doorways
-    if (c.kind === 'start' || c.kind === 'treasure') L.push([c.ox + STATUE[0], c.oy + STATUE[1] - 10, 44]);
+    if (c.kind === 'start' || c.kind === 'treasure') L.push([c.ox + STATUE[0], c.oy + STATUE[1] - 26, 64]);
     if (c.stair && !c.locked) L.push([c.stair.x, c.stair.y + 4, 34]);
     if (c.down) L.push([c.down.x, c.down.y + 4, 22]);
     if (c.pillars) for (const pl of c.pillars) if (!pl.gone) L.push([pl.x, pl.y - 12, pl.lit ? 50 : 22]);
@@ -1679,7 +1705,6 @@ function drawWorld() {
   for (const cl of world.cells) {
     if (cl.stair) drawStairs(cl.stair, cl.locked, true);
     if (cl.down) drawStairs(cl.down, false, false);
-    if (cl.kind === 'start' || cl.kind === 'treasure') { shadow(cl.ox + STATUE[0], cl.oy + STATUE[1], 12); sprAt(SPR.statue, cl.ox + STATUE[0], cl.oy + STATUE[1], false, false); }
     if (cl.chest && !cl.chest.open) {
       const c = cl.chest, b = c.kind === 'mimic' ? 0 : Math.floor(state.t * 3) % 2; // a mimic holds too still
       shadow(c.x, c.y, 14); sprAt(c.kind === 'cursed' ? SPR.chest : c.kind === 'final' ? SPR.gold : SPR.box, c.x, c.y - b, false, false);
@@ -1689,7 +1714,8 @@ function drawWorld() {
   for (const c of state.coins) { const s = SPR.coin; w.drawImage(s.img, Math.round(c.x - cam.x - 3), Math.round(c.y - cam.y - 6)); }
   const all = [...state.heroes.map(h => ({ y: h.y, d: () => drawHero(h) })), ...state.foes.filter(f => !f.dead).map(f => ({ y: f.y, d: () => drawFoe(f) })),
     ...world.cells.flatMap(c => (c.pillars || []).filter(pl => !pl.gone).map(pl => ({ y: pl.y, d: () => drawPillar(pl) }))),
-    ...world.cells.flatMap(c => (c.sleepers || []).map(z => ({ y: z.y, d: () => drawSleeper(z) })))];
+    ...world.cells.flatMap(c => (c.sleepers || []).map(z => ({ y: z.y, d: () => drawSleeper(z) }))),
+    ...world.cells.filter(c => c.kind === 'start' || c.kind === 'treasure').map(c => ({ y: c.oy + STATUE[1], d: () => drawStatue(c.ox + STATUE[0], c.oy + STATUE[1]) }))];
   all.sort((a, b) => a.y - b.y).forEach(o => o.d());
   for (const s of state.shots) {
     const sx = Math.round(s.x - cam.x), sy = Math.round(s.y - cam.y);
@@ -1757,8 +1783,8 @@ function drawHud() {
     if (near) text(cursed ? '會跑出精英敵人 · 打贏才拿得到稀有道具 · 不想賭就直接走' : fin ? '通關的獎勵' : '會跑出怪物 · 清完門才會開', cx, cy - 2, 15, '#fff8e6');
   }
   if (room.kind === 'start' || room.kind === 'treasure') {
-    const [sx, sy] = worldToScreen(room.ox + STATUE[0], room.oy + STATUE[1] - 18);
-    const done = room.kind === 'treasure' && state.finalOpen, near = Math.hypot(P.x - room.ox - STATUE[0], P.y - room.oy - STATUE[1]) < 26;
+    const [sx, sy] = worldToScreen(room.ox + STATUE[0], room.oy + STATUE[1] - 52);
+    const done = room.kind === 'treasure' && state.finalOpen, near = Math.hypot(P.x - room.ox - STATUE[0], P.y - room.oy - STATUE[1]) < 36;
     text(done && near ? K('E', '互動') + '：摸女神像，回到營火' : '女神像', sx, sy - 30, 18, done ? '#ffd76b' : '#e8d8c0');
   }
   if (room.stair && !room.locked) { const [sx, sy] = worldToScreen(room.stair.x, room.stair.y + 14); text('樓梯：往上走進去', sx, sy + 40, 18, '#ffd76b'); }
@@ -2092,7 +2118,7 @@ const scenes = {
         if (room.chest && !room.chest.open && !room.locked && !state.rewardCards && Math.hypot(P.x - room.chest.x, P.y - room.chest.y) < 22) openChest();
         else if (room.kind === 'camp' && Math.hypot(P.x - 11 * TS, P.y - 7 * TS) < 30) state.campMenu = true;
         else if (room.kind === 'camp' && !state.offered && Math.hypot(P.x - ALTAR[0], P.y - ALTAR[1]) < 28) state.altarMenu = true;
-        else if (room.kind === 'treasure' && state.finalOpen && !state.rewardCards && Math.hypot(P.x - room.ox - STATUE[0], P.y - room.oy - STATUE[1]) < 26 && !state.winT) {
+        else if (room.kind === 'treasure' && state.finalOpen && !state.rewardCards && Math.hypot(P.x - room.ox - STATUE[0], P.y - room.oy - STATUE[1]) < 36 && !state.winT) {
           state.winT = 0.8; state.flash = 0.3; SFX.clear(); tone(520, 0.6, 'triangle', 0.25, 1.5);
         }
       }
@@ -2189,7 +2215,7 @@ function drawTouch() {
     text('拖曳移動', sx, 560, 18, 'rgba(255,248,230,0.5)');
   }
   const near = (room.chest && !room.chest.open && !room.locked && Math.hypot(P.x - room.chest.x, P.y - room.chest.y) < 22) || (room.kind === 'camp' && Math.hypot(P.x - 11 * TS, P.y - 7 * TS) < 30)
-    || (room.kind === 'camp' && !state.offered && Math.hypot(P.x - ALTAR[0], P.y - ALTAR[1]) < 28) || (room.kind === 'treasure' && state.finalOpen && Math.hypot(P.x - room.ox - STATUE[0], P.y - room.oy - STATUE[1]) < 26);
+    || (room.kind === 'camp' && !state.offered && Math.hypot(P.x - ALTAR[0], P.y - ALTAR[1]) < 28) || (room.kind === 'treasure' && state.finalOpen && Math.hypot(P.x - room.ox - STATUE[0], P.y - room.oy - STATUE[1]) < 36);
   if (touchAim) { // aiming by hand: the finger's knob on the button (no line on the field)
     const dx = touchAim.x - touchAim.x0, dy = touchAim.y - touchAim.y0, d = Math.hypot(dx, dy);
     const k = d > 70 ? 70 / d : 1;
