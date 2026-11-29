@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="提燈兔">
 <meta name="theme-color" content="#0b0814">
 <!-- The build this page is: "dev" here; tools/deploy-lantern-hop.sh stamps it and version.json in dist/, and update-check.js compares them. -->
-<meta name="build" content="20261129-151332">
+<meta name="build" content="20261129-151400">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="icon" href="assets/icon-192.png">
 <title>提燈兔 Lantern Hop</title>
@@ -413,26 +413,17 @@ const PALS = [
 let room = null, world = null; // room: the cell the bunny is in; world: the floor's one map
 const CW = RW * TS, CH = RH * TS; // a room's size in world pixels
 const SXT = RW - 1, SYT = RH - 1; // tiles from one room to the next: neighbours share one wall
-// Tiles: 0 floor, 1 wall, 2 pillar, 3 doorway, 4 / 5 the thin wall between rooms side by side / one above the other.
-const thinV = (x, tx) => Math.abs(x - (tx * TS + 8)) < 3.5, thinH = (y, ty) => Math.abs(y - (ty * TS + 7.5)) < 4.5;
-function solidAt(x, y) {
-  const tx = Math.floor(x / TS), ty = Math.floor(y / TS);
+function solidTile(tx, ty) {
   if (!world || tx < 0 || ty < 0 || tx >= world.TW || ty >= world.TH) return true;
   const i = ty * world.TW + tx, v = world.grid[i];
-  if (v === 1 || v === 2) return true;
-  if (v === 4) return thinV(x, tx);
-  if (v === 5) return thinH(y, ty);
-  if (v === 3) { // a doorway: shut, only its thin bars stop you
-    const ps = world.door.get(i);
-    if (!passShut(ps)) return false;
-    return ps.exit ? true : ps.d === 'e' ? thinV(x, tx) : thinH(y, ty);
-  }
+  if (v === 1 || v === 2) return true; // 2: a pillar
+  if (v === 3) return !!passShut(world.door.get(i)); // a doorway
   return false;
 }
+const solidAt = (x, y) => solidTile(Math.floor(x / TS), Math.floor(y / TS));
 function collides(e) {
-  const r = e.r, x = e.x, y = e.y; // corners and edge middles, so a thin wall is never stepped through
-  return solidAt(x - r, y - r) || solidAt(x + r, y - r) || solidAt(x - r, y + r) || solidAt(x + r, y + r)
-    || solidAt(x, y - r) || solidAt(x, y + r) || solidAt(x - r, y) || solidAt(x + r, y);
+  const r = e.r;
+  return solidAt(e.x - r, e.y - r) || solidAt(e.x + r, e.y - r) || solidAt(e.x - r, e.y + r) || solidAt(e.x + r, e.y + r);
 }
 const friendsDoor = ps => !ps.needs && room && room.locked && (ps.a === room || ps.b === room); // a sealed room's bars, which let a friend in
 function moveBody(e, dx, dy) { // axis by axis; true when a wall stopped it
@@ -476,14 +467,6 @@ function paintWorld(wd) {
       const h2 = hash(ty * 7 + 3, tx * 5 + id);
       if (h2 < 0.14) { g.fillStyle = P.moss; g.fillRect(X + 2, Y + 11, 3, 2); g.fillRect(X + 4, Y + 10, 2, 1); g.fillRect(X + 9, Y + 12, 2, 2); }
       if (isWall(tx, ty - 1)) { g.fillStyle = 'rgba(20,10,30,0.25)'; g.fillRect(X, Y, TS, 3); }
-      if (v === 4) { // a thin wall running down
-        g.fillStyle = P.top; g.fillRect(X + 5, Y, 6, TS); g.fillStyle = P.edge; g.fillRect(X + 4, Y, 1, TS); g.fillRect(X + 11, Y, 1, TS);
-      } else if (v === 5) { // a thin wall running across: its top, then its brick face
-        g.fillStyle = P.top; g.fillRect(X, Y + 3, TS, 4); g.fillStyle = P.face; g.fillRect(X, Y + 7, TS, 5);
-        g.fillStyle = P.brick; g.fillRect(X, Y + 9, TS, 1); g.fillRect(X + ((tx % 2) ? 4 : 11), Y + 7, 1, 2);
-        g.fillStyle = P.edge; g.fillRect(X, Y + 2, TS, 1); g.fillRect(X, Y + 12, TS, 1);
-        g.fillStyle = 'rgba(20,10,30,0.25)'; g.fillRect(X, Y + 13, TS, 2);
-      }
     }
   }
   return c;
@@ -565,11 +548,6 @@ function buildWorld(cells, cols, rows, pal) {
     const X = c.x * SXT, Y = c.y * SYT;
     for (let y = 1; y < RH - 1; y++) for (let x = 1; x < RW - 1; x++) grid[(Y + y) * TW + X + x] = 0;
     for (const [x0, y0, ww, hh] of TEMPLATES[c.tpl]) for (let y = y0; y < y0 + hh; y++) for (let x = x0; x < x0 + ww; x++) grid[(Y + y) * TW + X + x] = 1;
-  }
-  for (const c of cells) { // a neighbour beside or below: the wall between is thin
-    const X = c.x * SXT, Y = c.y * SYT;
-    if (at[(c.x + 1) + ',' + c.y]) for (let y = Y + 1; y < Y + RH - 1; y++) if (grid[y * TW + X + SXT] === 1) grid[y * TW + X + SXT] = 4;
-    if (at[c.x + ',' + (c.y + 1)]) for (let x = X + 1; x < X + RW - 1; x++) if (grid[(Y + SYT) * TW + x] === 1) grid[(Y + SYT) * TW + x] = 5;
   }
   const open = (c, d, ps) => {
     const X = c.x * SXT, Y = c.y * SYT;
@@ -1562,9 +1540,7 @@ function drawDoors() {
   for (const ps of world.passes) {
     const why = passShut(ps);
     if (!why && !ps.exit) continue; // an open doorway is just floor
-    const [x0, y0, x1, y1] = ps.box, horiz = ps.d === 'n' || ps.d === 's';
-    let sx = x0 - state.cam.x, sy = y0 - state.cam.y, ww = x1 - x0, hh = y1 - y0;
-    if (!ps.exit) { if (horiz) { sy += 3; hh = 10; } else { sx += 4; ww = 8; } } // as thin as the wall it sits in
+    const [x0, y0, x1, y1] = ps.box, sx = x0 - state.cam.x, sy = y0 - state.cam.y, ww = x1 - x0, hh = y1 - y0, horiz = ps.d === 'n' || ps.d === 's';
     if (sx > VW + EX + 4 || sy > VH + 4 || sx + ww < -EX - 4 || sy + hh < -4) continue;
     if (why === 'key') { // iron, with a keyhole
       w.fillStyle = '#2b1d2f'; w.fillRect(sx, sy, ww, hh);
