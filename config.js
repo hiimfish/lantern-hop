@@ -13,8 +13,6 @@ window.CONFIG = {
   touchFade:     { value: 0.15, min: 0,   max: 1,   step: 0.05 }, // a button's strength while a foe, a spike or a warning is under it
   camPad:        { value: 40,   min: 0,   max: 120, step: 4 },    // px the camera may follow past the room's edge, so corners leave the buttons
 
-  godDamage:     { value: 9999, min: 10,  max: 9999, step: 10 }, // God mode (title, G): the least a blow deals; the team takes no harm
-
   // ---- The bunny ----
   playerSpeed:   { value: 74,   min: 40,  max: 140, step: 2 },    // px/s
   playerHp:      { value: 6,    min: 2,   max: 20,  step: 1 },    // half-hearts (6 = 3 hearts)
@@ -88,8 +86,8 @@ window.CONFIG = {
   rewardDelay:   { value: 0.9,  min: 0.2, max: 3,   step: 0.1 },  // s after a clear before the reward cards open (coins fly in first)
   rewardCards:   { value: 3,    min: 1,   max: 3,   step: 1 },    // cards to pick one from
 
-  // ---- The cursed chest (a gamble after a plain fight) ----
-  chestChance:   { value: 0.25,  min: 0,   max: 1,   step: 0.05 }, // chance a cleared room holds one
+  // ---- The cursed chest (a gamble after a clear) ----
+  chestChance:   { value: 0.4,  min: 0,   max: 1,   step: 0.05 }, // chance a cleared room holds one
   chestElites:   { value: 3,    min: 1,   max: 6,   step: 1 },    // elite foes the curse lets out
   eliteHp:       { value: 1.8,  min: 1,   max: 4,   step: 0.1 },  // elite hp, times normal
   eliteSpeed:    { value: 0.15, min: 0,   max: 0.6, step: 0.05 }, // elite speed added, fraction
@@ -149,28 +147,10 @@ window.CONFIG = {
   costDmg:       { value: 40,   min: 1,   max: 200, step: 1 },
   costDash:      { value: 30,   min: 1,   max: 200, step: 1 },
 
-  // ---- The dungeon: each floor a random grid of rooms ----
-  mapW:          { value: 3,    min: 3,   max: 6,   step: 1 },    // rooms across
-  mapH:          { value: 3,    min: 3,   max: 6,   step: 1 },    // rooms down
-  mapRooms:      { value: 5,    min: 5,   max: 20,  step: 1 },    // rooms on floor 1
-  mapRoomsPerFloor: { value: 1, min: 0,   max: 4,   step: 1 },    // rooms added each floor up
-  chestRooms:    { value: 1,    min: 0,   max: 5,   step: 1 },    // treasure chests a floor (besides the key's chest)
-  mimicChance:   { value: 0.5,  min: 0,   max: 1,   step: 0.05 }, // chance a floor hides a mimic among its chests
-  pillarChance:  { value: 0.7,  min: 0,   max: 1,   step: 0.05 }, // chance a floor has a colour-pillar room
-  fightChance:   { value: 0.5,  min: 0,   max: 1,   step: 0.05 }, // chance a remaining room holds foes (else it is empty)
-  foesBase:      { value: 1,    min: 1,   max: 6,   step: 1 },    // foes in a floor-1 room (plus 0-1)
-  foesPerFloor:  { value: 1,    min: 0,   max: 3,   step: 1 },    // foes added each floor up
-  chestFoesExtra: { value: 0,   min: -2,  max: 3,   step: 1 },    // foes a chest lets out, beyond a room's count
-  treasureCoins: { value: 8,    min: 0,   max: 40,  step: 1 },    // carrot coins from a chest's fight
-  pillarCoins:   { value: 10,   min: 0,   max: 40,  step: 1 },    // carrot coins for the right pillar
-  finalCoins:    { value: 40,   min: 0,   max: 120, step: 5 },    // carrot coins in the treasure past the queen
-  mimicHp:       { value: 22,   min: 4,   max: 80,  step: 1 },
-  mimicSpeed:    { value: 40,   min: 10,  max: 100, step: 2 },
-  mimicDamage:   { value: 2,    min: 1,   max: 6,   step: 1 },
-
-  // ---- The altar: what is offered picks the tower ----
-  passCost:      { value: 30,   min: 0,   max: 200, step: 5 },    // carrot coins for the black-candle pass (hard)
-  hardHp:        { value: 1.4,  min: 1,   max: 3,   step: 0.1 },  // foe hp with the pass, times
-  hardExtra:     { value: 1,    min: 0,   max: 3,   step: 1 },    // foes added to every room with the pass
-  hardRare:      { value: 0.3,  min: 0,   max: 1,   step: 0.05 }, // chance a reward offers a rare card with the pass
+  // The rooms of each floor, in order; 'boss' is the top. Kinds: mush, beetle, spit, candle.
+  encounters: [
+    [['mush', 'mush'], ['mush', 'mush', 'spit'], ['beetle', 'mush', 'spit'], ['beetle', 'spit', 'spit', 'mush']],
+    [['candle', 'mush', 'mush'], ['beetle', 'beetle', 'spit'], ['candle', 'spit', 'spit', 'mush'], ['beetle', 'candle', 'spit', 'mush', 'mush']],
+    [['beetle', 'beetle', 'spit', 'spit'], ['candle', 'candle', 'mush', 'mush', 'spit'], ['beetle', 'beetle', 'candle', 'spit', 'spit', 'mush'], ['boss']],
+  ],
 };

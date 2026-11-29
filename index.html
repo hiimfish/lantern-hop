@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="提燈兔">
 <meta name="theme-color" content="#0b0814">
 <!-- The build this page is: "dev" here; tools/deploy-lantern-hop.sh stamps it and version.json in dist/, and update-check.js compares them. -->
-<meta name="build" content="20261129-143357">
+<meta name="build" content="20261129-143641">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="icon" href="assets/icon-192.png">
 <title>提燈兔 Lantern Hop</title>
@@ -47,7 +47,7 @@ const PIXEL = false;            // the world canvas is pixel-scaled itself; text
 const FONT = '"Microsoft JhengHei","PingFang TC","Noto Sans TC","Noto Sans CJK TC",sans-serif';
 const TITLE = '提燈兔 Lantern Hop';
 const CONTROLS = ['WASD／方向鍵：移動 · 沒有怪物時按住 Shift 奔跑', '滑鼠瞄準 · 左鍵或 J：揮錘（連按三段連擊）', '右鍵或 K 按住：蓄力重砸 · 空白鍵：衝刺',
-  'Tab 或 I：背包（遊戲暫停）· 拖曳擺放 · R 旋轉', 'E：開寶箱 · 獻供品 · 營火升級 · P：暫停 · M：靜音 · 標題 G：God 模式'];
+  'Tab 或 I：背包（遊戲暫停）· 拖曳擺放 · R 旋轉', 'E：營火升級 · P：暫停 · M：靜音'];
 const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // a check may inject one
 const CHEAP = params.get('render') === 'cheap'; // a headless shot or check: 3D draws cheap; players never see it
 let seed;
@@ -117,7 +117,8 @@ let mouseRight = false;
 let mx = W / 2, my = H / 2, mouseDown = false, mouseClick = false, mouseUp = false, mouseUsed = false;
 function toLogical(e) { [mx, my] = logicalOf(e); }
 // ---- Touch: a floating stick on the left, buttons on the right (phones, landscape) ----------
-let touchMode = params.get('touch') === '1';
+// A phone or tablet starts in touch mode, before its first touch (a finger is its only pointer); a mouse or a key switches it off.
+let touchMode = params.get('touch') === '1' || (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches);
 let stick = null, dragId = null;          // stick: { id, x0, y0, x, y } in logical pixels
 const STICK_R = 90;                       // how far the stick travels
 const touchRole = new Map(), touchHeld = new Set();
@@ -130,7 +131,7 @@ const BTN = {
 };
 function logicalOf(e) { const r = canvas.getBoundingClientRect(), k = r.width / (W + 2 * LX); return [(e.clientX - r.left) / k - LX, (e.clientY - r.top) / k - LY]; }
 const btnX = b => b.x + LX * tune.touchSide; // the buttons keep to the right edge, out into a wide screen's side
-const touchPlay = () => scene === 'play' && state && !state.packOpen && !state.campMenu && !state.altarMenu;
+const touchPlay = () => scene === 'play' && state && !state.packOpen && !state.campMenu;
 addEventListener('keydown', () => { if (params.get('touch') !== '1') touchMode = false; });
 addEventListener('pointermove', e => {
   if (e.pointerType === 'touch') {
@@ -143,9 +144,9 @@ addEventListener('pointermove', e => {
   toLogical(e); mouseUsed = true;
 });
 addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') touchMode = true; // even a swipe on the full-screen overlay says it is a phone
   if (sfsBlocked) return; // a swipe on the full-screen overlay is not a move in the game
   if (e.pointerType === 'touch') {
-    touchMode = true;
     const [x, y] = logicalOf(e);
     if (touchPlay()) { // the stick, or a button
       if (x < W * 0.45 && !stick) { stick = { id: e.pointerId, x0: x, y0: y, x, y }; return; }
@@ -270,10 +271,6 @@ const SRC = {
   i_crown: ['k..kk..k', 'kykyykyk', 'kyyyyyyk', 'kyRyyRyk', 'kyyyyyyk', 'kkkkkkkk', '........', '........'],
   i_clover: ['..kk.kk.', '.kggkggk', '.kgggggk', '..kgGgk.', '.kgggggk', '.kggkggk', '..kk.kk.', '....k...'],
   chest: ['.kkkkkkkkkk.', 'kVvvvvvvvvVk', 'kvVVVVVVVVvk', 'kkkkkyykkkkk', 'kVvvvkykvvVk', 'kvvvvkkvvvvk', 'kvvvvvvvvvvk', 'kVvvvvvvvvVk', '.kkkkkkkkkk.'],
-  mimic: ['.kkkkkkkkkk.', 'kddddddddddk', 'kdbrbbbbrbdk', 'kkkkkkkkkkkk', 'kcucucucucuk', 'kuuuuuuuuuuk', 'kucucucucuck', 'kkkkkkkkkkkk', 'kdbbbbbbbbdk', '.kkkkkkkkkk.'],
-  statue: ['...kkkk...', '..ky..yk..', '...kssk...', '..kssssk..', '..kssssk..', '...kssk...', '..kssssk..', '.ksSssSsk.', '.kssssssk.', 'kssSssSssk', 'kssssssssk', 'kSssssssSk', 'kkkkkkkkkk', 'kSSSSSSSSk', 'kkkkkkkkkk'],
-  altar: ['..y........y..', '..Y........Y..', '.kck......kck.', 'kkkkkkkkkkkkkk', 'kssssssssssssk', 'kSSSSSSSSSSSSk', '.kSsk....kSsk.', '.kSsk....kSsk.', '.kSsk....kSsk.', 'kkkkkkkkkkkkkk'],
-  i_key: ['.kkk....', 'kyYyk...', 'kY.Yk...', 'kyYykkkk', '.kkkyyyk', '....kykk', '....kk..', '........'],
   i_oil: ['...kk...', '..kSSk..', '..kyyk..', '.kyYyyk.', 'kyyYyyyk', 'kyyyyyyk', '.kkkkkk.', '........'],
 };
 function makeSprite(rows) {
@@ -291,8 +288,6 @@ function makeSprite(rows) {
   }
   return { img, white, red, w, h, eyes };
 }
-SRC.box = SRC.chest.map(r => r.replace(/V/g, 'd').replace(/v/g, 'b'));  // a plain chest (a mimic wears it too)
-SRC.gold = SRC.chest.map(r => r.replace(/V/g, 'Y').replace(/v/g, 'y')); // the treasure past the queen
 const SPR = {};
 for (const k in SRC) SPR[k] = makeSprite(SRC[k]);
 
@@ -413,9 +408,7 @@ let room = null;
 function solidTile(tx, ty) {
   if (tx < 0 || ty < 0 || tx >= RW || ty >= RH) return true;
   const v = room.grid[ty * RW + tx];
-  if (v === 1 || v === 2) return true; // 2: a pillar
-  if (v >= 10) return room.locked || room.sealed || !!room.keyLock[DNAME[v - 10]]; // a door
-  return false;
+  return v === 1 || (v === 3 && room.locked);
 }
 const solidAt = (x, y) => solidTile(Math.floor(x / TS), Math.floor(y / TS));
 function collides(e) {
@@ -457,145 +450,49 @@ function paintRoom(rm) {
   }
   return c;
 }
-// ---- The dungeon: each floor is a random grid of rooms ------------------------------------
-// A tree of rooms grown from the start; the farthest holds the stairs (the queen on floor 3),
-// behind a locked door whose key waits in a chest somewhere else on the floor.
-const DIRS = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }, OPP = { n: 's', s: 'n', w: 'e', e: 'w' };
-const DNAME = ['n', 's', 'w', 'e'], DOOR_V = { n: 10, s: 11, w: 12, e: 13 };
-const DOOR_T = { n: [[10, 0], [11, 0]], s: [[10, RH - 1], [11, RH - 1]], w: [[0, 6], [0, 7]], e: [[RW - 1, 6], [RW - 1, 7]] };
-const DOOR_C = { n: [11 * TS, TS], s: [11 * TS, (RH - 1) * TS], w: [TS, 7 * TS], e: [(RW - 1) * TS, 7 * TS] };
-const ENTRY = { n: [11 * TS, 12 * TS - 6], s: [11 * TS, 2 * TS + 4], w: [20 * TS - 4, 7 * TS], e: [2 * TS + 4, 7 * TS] }; // by the way walked
-const PILLAR_T = [[6, 5], [15, 5], [6, 9], [15, 9]];
-const PILLAR_COL = ['#e8434a', '#7cc4ea', '#ffd76b', '#8cc05e'], PILLAR_NAME = ['紅', '藍', '黃', '綠'];
-const ROOM_NAME = { camp: '營火 · 塔底', start: '女神像', fight: '怪物房', empty: '空房間', chest: '寶箱房', key: '寶箱房', mimic: '寶箱房',
-  pillar: '機關柱房', stairs: '樓梯', boss: '塔頂 · 王房', treasure: '寶箱房 · 塔頂' };
-const CAMP = () => ({ id: 0, kind: 'camp', links: { n: 'up' }, keyLock: {}, cleared: true, foes: [], tpl: 0, chest: null });
-function foeList(f, extra) {
-  const pool = f === 1 ? ['mush', 'mush', 'spit', 'beetle'] : ['mush', 'spit', 'beetle', 'candle', 'beetle'];
-  const n = Math.max(1, tune.foesBase + (f - 1) * tune.foesPerFloor + Math.floor(rng() * 2) + extra + (state.hard ? tune.hardExtra : 0));
-  const list = [];
-  for (let i = 0; i < n; i++) { const k = pool[Math.floor(rng() * pool.length)]; list.push(k === 'candle' && list.includes('candle') ? 'mush' : k); }
-  return list;
-}
-function genFloor(f) {
-  const GW = tune.mapW, GH = tune.mapH, n = Math.min(GW * GH, tune.mapRooms + tune.mapRoomsPerFloor * (f - 1));
-  const cells = [], at = {};
-  const add = (x, y) => { const c = { x, y, id: f * 100 + cells.length, links: {}, keyLock: {}, kind: 'empty', visited: false, cleared: true, foes: [], chest: null }; cells.push(c); at[x + ',' + y] = c; return c; };
-  const start = add(Math.floor(rng() * GW), GH - 1);
-  while (cells.length < n) {
-    const open = [];
-    for (const c of cells) for (const d in DIRS) { const x = c.x + DIRS[d][0], y = c.y + DIRS[d][1]; if (x >= 0 && y >= 0 && x < GW && y < GH && !at[x + ',' + y]) open.push([c, d, x, y]); }
-    if (!open.length) break;
-    const [c, d, x, y] = open[Math.floor(rng() * open.length)];
-    const nc = add(x, y); c.links[d] = nc; nc.links[OPP[d]] = c; nc.pdir = OPP[d];
+let roomId = 0;
+function enterRoom() {
+  const f = state.floor, i = state.roomIdx;
+  let tpl = [], kind = 'fight', list = [];
+  if (f === 0) kind = 'camp';
+  else {
+    list = CONFIG.encounters[f - 1][i];
+    if (list[0] === 'boss') kind = 'boss'; else tpl = TEMPLATES[state.order[f - 1][i]];
   }
-  start.depth = 0; const q = [start];
-  while (q.length) { const c = q.shift(); for (const d in c.links) { const o = c.links[d]; if (o.depth === undefined) { o.depth = c.depth + 1; q.push(o); } } }
-  const goal = cells.slice().sort((a, b) => b.depth - a.depth)[0]; // the farthest room is a dead end: one door in
-  start.kind = 'start'; goal.kind = f === 3 ? 'boss' : 'stairs';
-  goal.keyLock[goal.pdir] = true; goal.links[goal.pdir].keyLock[OPP[goal.pdir]] = true;
-  const rest = shuffled(cells.filter(c => c !== start && c !== goal));
-  const leaves = rest.filter(c => Object.keys(c.links).length === 1).sort((a, b) => b.depth - a.depth);
-  const keyCell = leaves[0] || rest[0];
-  if (keyCell) keyCell.kind = 'key';
-  const others = rest.filter(c => c !== keyCell);
-  let i = 0;
-  for (let k = 0; k < tune.chestRooms && i < others.length; k++) others[i++].kind = 'chest';
-  if (i < others.length && rng() < tune.mimicChance) others[i++].kind = 'mimic';
-  if (i < others.length && rng() < tune.pillarChance) others[i++].kind = 'pillar';
-  for (; i < others.length; i++) others[i].kind = rng() < tune.fightChance ? 'fight' : 'empty';
-  for (const c of cells) {
-    const plain = c.kind === 'fight' || c.kind === 'empty';
-    c.tpl = plain ? 1 + Math.floor(rng() * 5) : c.kind === 'chest' || c.kind === 'key' || c.kind === 'mimic' ? [0, 1, 3, 5][Math.floor(rng() * 4)] : 0;
-    if (c.kind === 'fight' || c.kind === 'stairs') { c.foes = foeList(f, 0); c.cleared = false; }
-    if (c.kind === 'boss') { c.foes = ['boss']; c.cleared = false; }
-    if (c.kind === 'chest' || c.kind === 'key' || c.kind === 'mimic') c.chest = { x: 11 * TS, y: 7 * TS + 12, kind: c.kind === 'chest' ? 'treasure' : c.kind, open: false };
-    if (c.kind === 'pillar') { const ans = Math.floor(rng() * 4); c.pillars = PILLAR_T.map(([x, y], k) => ({ tx: x, ty: y, x: x * TS + 8, y: y * TS + 15, col: k, gone: false, lit: false, right: k === ans })); }
-  }
-  if (f === 3) { // past the queen: the treasure room, through a door that opens when she falls
-    const d = ['n', 'e', 'w', 's'].find(k => !goal.links[k]);
-    goal.links[d] = { id: 399, kind: 'treasure', links: { [OPP[d]]: goal }, keyLock: {}, cleared: true, foes: [], tpl: 0, off: true, visited: false,
-      chest: { x: 11 * TS, y: 7 * TS + 12, kind: 'final', open: false } };
-  }
-  return { w: GW, h: GH, cells, start, goal };
-}
-function buildRoom(cell) {
-  const rm = { id: cell.id, cell, kind: cell.kind, grid: new Uint8Array(RW * RH), locked: false, sealed: false, cleared: cell.cleared,
-    pal: PALS[state.floor], peds: [], chest: cell.chest, pillars: cell.pillars || null, keyLock: cell.keyLock };
-  for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) rm.grid[y * RW + x] = (x === 0 || y === 0 || x === RW - 1 || y === RH - 1) ? 1 : 0;
-  for (const [x0, y0, ww, hh] of TEMPLATES[cell.tpl]) for (let y = y0; y < y0 + hh; y++) for (let x = x0; x < x0 + ww; x++) rm.grid[y * RW + x] = 1;
-  for (const d in cell.links) for (const [x, y] of DOOR_T[d]) {
-    rm.grid[y * RW + x] = DOOR_V[d];
-    for (let k = 1; k <= 3; k++) rm.grid[(y - DIRS[d][1] * k) * RW + x - DIRS[d][0] * k] = 0; // keep the way in clear
-  }
-  if (rm.pillars) for (const pl of rm.pillars) if (!pl.gone) rm.grid[pl.ty * RW + pl.tx] = 2;
-  return rm;
-}
-function enterCell(cell, moved) {
-  state.cell = cell; cell.visited = true;
-  room = state.room = buildRoom(cell);
-  room.canvas = cell.canvas || (cell.canvas = paintRoom(room));
-  const [sx, sy] = moved ? ENTRY[moved] : cell.kind === 'camp' ? [11 * TS, 12 * TS - 2] : [11 * TS, 10 * TS];
-  const [ix, iy] = moved ? DIRS[moved] : [0, -1]; // inward
+  room = state.room = { id: ++roomId, kind, grid: new Uint8Array(RW * RH), locked: list.length > 0,
+    cleared: list.length === 0, pal: PALS[f], peds: [] };
+  for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++)
+    room.grid[y * RW + x] = (x === 0 || y === 0 || x === RW - 1 || y === RH - 1) ? 1 : 0;
+  for (const [x0, y0, ww, hh] of tpl) for (let y = y0; y < y0 + hh; y++) for (let x = x0; x < x0 + ww; x++) room.grid[y * RW + x] = 1;
+  room.grid[10] = 3; room.grid[11] = 3; // the door, top middle
+  room.canvas = paintRoom(room);
+  const sx = 11 * TS, sy = 12 * TS + 4;
   state.heroes.forEach((h, k) => {
-    const side = [0, -12, 12, 0][k], fwd = [0, 8, 8, 16][k];
-    h.x = sx + ix * fwd + iy * side; h.y = sy + iy * fwd + ix * side;
-    if (k > 0 && collides(h)) { h.x = sx; h.y = sy; }
+    h.x = sx + [0, -18, 18, 0][k]; h.y = sy - [0, 4, 4, 14][k];
+    if (k === 0) { h.x = sx; h.y = sy - 6; }
     h.dash = 0; h.swing = null; h.kx = 0; h.ky = 0;
   });
   state.runCoins += state.coins.length; // coins left behind are swept up
   state.coins = []; state.shots = []; state.parts = []; state.foes = []; state.rings = [];
   state.roomT = 0;
-  if (cell.kind === 'camp') room.sealed = !state.offered; // the way in opens once the altar has its offering
-  if (!cell.cleared && cell.foes.length) { room.locked = true; placeFoes(cell.foes, false, sx, sy); }
-  if (cell.kind === 'boss') banner('塔頂 · 暗燭蛾后', '牠的翅膀會吹出尖刺，衝過來前地上會亮紅線');
-  if (cell.kind === 'treasure') banner('寶箱房', '打開寶箱，再摸女神像回到營火');
-  if (cell.kind === 'pillar' && !cell.solved) state.tip = { text: '四色機關柱：用大錘敲一根，敲對有獎勵，敲錯會跑出怪物', t: 6 };
-  if (state.floor === 1 && room.locked && !state.fightTip) { state.fightTip = true; state.tip = { text: '地面閃紅 = 要被打了，按空白鍵衝刺閃開！', t: 7 }; }
-  events.push({ type: 'room', floor: state.floor, kind: cell.kind });
+  placeFoes(list, false);
+  if (kind === 'boss') banner('塔頂 · 暗燭蛾后', '牠的翅膀會吹出尖刺，衝過來前地上會亮紅線');
+  if (f === 1 && i === 0) state.tip = { text: '地面閃紅 = 要被打了，按空白鍵衝刺閃開！', t: 7 };
 }
-function startFloor(f) {
-  state.floor = f; state.map = genFloor(f); state.keys = 0;
-  banner(`第 ${f} 層`, ['找到鑰匙，打開鎖住的門，門後是往上的樓梯', '蠟燭靈出現了：先打召喚的本體', '最後一層：找到王房鑰匙，蛾后在塔頂等你'][f - 1]);
-  enterCell(state.map.start, null);
-}
-function exitDir(P) { // the door the bunny is walking out of
-  const L = state.cell.links, ok = d => L[d] && !room.keyLock[d];
-  if (ok('n') && P.y < TS + 8 && P.x > 10 * TS && P.x < 12 * TS) return 'n';
-  if (ok('s') && P.y > (RH - 1) * TS - 8 && P.x > 10 * TS && P.x < 12 * TS) return 's';
-  if (ok('w') && P.x < TS + 8 && P.y > 6 * TS && P.y < 8 * TS) return 'w';
-  if (ok('e') && P.x > (RW - 1) * TS - 8 && P.y > 6 * TS && P.y < 8 * TS) return 'e';
-  return null;
-}
-function goThrough(d) {
-  SFX.door(); state.fadeIn = 0.35;
-  if (state.floor === 0) { state.tip = null; startFloor(1); return; }
-  enterCell(state.cell.links[d], d);
-}
-function unlockDoor(d) {
-  state.keys--; room.keyLock[d] = false;
-  const o = state.cell.links[d]; if (o && o.keyLock) o.keyLock[OPP[d]] = false;
-  tone(660, 0.12, 'square', 0.2); tone(990, 0.2, 'square', 0.15);
-  const [x, y] = DOOR_C[d]; puff(x, y, '#ffd76b', 16, 60, 0.5);
-  banner('門打開了！', state.cell.links[d].kind === 'boss' ? '王房就在前面' : '門後是往上的樓梯', 1.8);
-  events.push({ type: 'unlock' });
-}
-// Foes, placed away from where the bunny stands (ex, ey in world pixels).
-function placeFoes(list, elite, ex, ey) {
+// Foes, placed away from the entrance, in the top part of the room.
+function placeFoes(list, elite) {
   const spots = [];
-  for (let y = 2; y <= 11; y++) for (let x = 2; x <= 19; x++) {
+  for (let y = 2; y <= 7; y++) for (let x = 2; x <= 19; x++) {
     let ok = true;
     for (let yy = -1; yy <= 1 && ok; yy++) for (let xx = -1; xx <= 1; xx++) if (room.grid[(y + yy) * RW + x + xx] !== 0) { ok = false; break; }
     if (ok) spots.push([x, y]);
   }
-  const far = ex === undefined ? spots : spots.filter(([x, y]) => Math.hypot(x * TS + 8 - ex, y * TS + 8 - ey) > 6 * TS);
-  const pool = far.length >= 4 ? far : spots;
   const used = [];
   for (const k of list) {
     if (k === 'boss') { state.foes.push(makeFoe('boss', 11 * TS, 5 * TS)); continue; }
     let best = null;
     for (let tries = 0; tries < 30; tries++) {
-      const s = pool[Math.floor(rng() * pool.length)];
+      const s = spots[Math.floor(rng() * spots.length)];
       if (!s) break;
       if (used.every(u => Math.abs(u[0] - s[0]) + Math.abs(u[1] - s[1]) >= 3)) { best = s; break; }
       best = best || s;
@@ -620,11 +517,11 @@ function makeHero(kind) {
   return { kind, x: 0, y: 0, r: 5, hp, maxHp: hp, face: 1, aim: -Math.PI / 2, dash: 0, dashCd: 0, inv: 0, flash: 0,
     swing: null, swingCount: 0, downed: false, downT: 0, revT: 0, atkCd: 1, roll: 0, moving: false, kx: 0, ky: 0, walkT: 0 };
 }
-const FOE_R = { mush: 6, beetle: 7, spit: 5, candle: 5, wisp: 3, boss: 12, mimic: 7 };
+const FOE_R = { mush: 6, beetle: 7, spit: 5, candle: 5, wisp: 3, boss: 12 };
 function makeFoe(kind, x, y) {
   const sc = 1 + tune.floorHpScale * Math.max(0, state.floor - 1);
-  const base = { mush: tune.mushHp, beetle: tune.beetleHp, spit: tune.spitHp, candle: tune.candleHp, wisp: tune.wispHp, boss: tune.bossHp, mimic: tune.mimicHp }[kind];
-  const hp = Math.round((kind === 'boss' || kind === 'wisp' ? base : base * sc) * (state.hard && kind !== 'wisp' ? tune.hardHp : 1));
+  const base = { mush: tune.mushHp, beetle: tune.beetleHp, spit: tune.spitHp, candle: tune.candleHp, wisp: tune.wispHp, boss: tune.bossHp }[kind];
+  const hp = Math.round(kind === 'boss' || kind === 'wisp' ? base : base * sc);
   return { kind, x, y, r: FOE_R[kind], hp, maxHp: hp, st: 'move', t: 0, cd: 0.8 + rng() * 0.9, kx: 0, ky: 0, burn: 0,
     burnTick: 0, slow: 0, flash: 0, spawn: kind === 'wisp' ? 0 : 0.7, face: 1, ang: 0, summons: 0, phase: 0, life: 9,
     owner: null, hitSet: null, dead: false, bob: rng() * 6 };
@@ -633,7 +530,7 @@ function makeFoe(kind, x, y) {
 // ---- Scenes ----------------------------------------------------------------------------
 let scene, state, swingId = 0;
 function loadSave() {
-  const d = { coins: 0, hp: 0, dmg: 0, dash: 0, ai: true, god: false };
+  const d = { coins: 0, hp: 0, dmg: 0, dash: 0, ai: true };
   try { return Object.assign(d, JSON.parse(localStorage.getItem('lanternhop.save') || '{}')); } catch (e) { return d; }
 }
 function writeSave() { try { localStorage.setItem('lanternhop.save', JSON.stringify(state.save)); } catch (e) { /* private mode */ } }
@@ -641,21 +538,32 @@ function shuffled(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { c
 function reset() {
   seed = Number(params.get('seed')) || CONFIG.seed;
   // state.gained: what this run gained or learned, the high the ending shows.
-  state = { t: 0, score: 0, gained: '', save: loadSave(), floor: 0, runT: 0, runCoins: 0, coinChain: 0,
+  state = { t: 0, score: 0, gained: '', save: loadSave(), floor: 0, roomIdx: 0, runT: 0, runCoins: 0, coinChain: 0,
     pack: { items: [{ type: 'hammer', cells: ITEMS.hammer.shape.map(c => c.slice()), gx: 1, gy: 0 }], tray: [] },
     heroes: [], foes: [], shots: [], coins: [], parts: [], rings: [], nums: [], cam: { x: 0, y: 0 },
-    hitstop: 0, shake: 0, banner: null, tip: { text: 'WASD 移動 · 先在左邊的祭壇獻上供品（E），上方的門才會打開', t: 99 },
+    hitstop: 0, shake: 0, banner: null, tip: { text: 'WASD 移動 · 空白鍵衝刺 · 走進上方的門開始闖塔', t: 99 },
     packOpen: false, held: null, campMenu: false, firstReward: true, firstPack: true, clearT: 0, winT: 0, endT: 0,
     fadeIn: 0.5, banked: false, packHint: '', gainedCoins: 0, reward: null, rewardCards: null, rewardDelay: 0 };
-  state.offered = false; state.hard = false; state.keys = 0; state.map = null; state.altarMenu = false; state.finalOpen = false;
+  state.order = [[0, ...shuffled([1, 2, 3, 4, 5]).slice(0, 3)], shuffled([1, 2, 3, 4, 5]).slice(0, 4), shuffled([1, 2, 3, 4, 5]).slice(0, 4)];
   computeStats();
   state.heroes = (state.save.ai ? ['bunny', 'fox', 'hedgehog', 'squirrel'] : ['bunny']).map(makeHero);
   computeStats();
   state.heroes[0].hp = state.heroes[0].maxHp;
-  enterCell(CAMP(), null);
+  enterRoom();
 }
 const player = () => state.heroes[0];
 
+function startRunFloor() { state.floor = 1; state.roomIdx = 0; banner('第 1 層', '溫暖的石磚，還看得見路'); enterRoom(); }
+function nextRoom() {
+  SFX.door(); state.fadeIn = 0.35;
+  if (state.floor === 0) { state.tip = null; startRunFloor(); return; }
+  state.roomIdx++;
+  if (state.roomIdx >= CONFIG.encounters[state.floor - 1].length) {
+    state.floor++; state.roomIdx = 0;
+    banner(`第 ${state.floor} 層`, state.floor === 2 ? '蠟燭靈出現了：先打召喚的本體' : '最後一層，蛾后在塔頂等你');
+  }
+  enterRoom();
+}
 
 // ---- Combat --------------------------------------------------------------------------------
 function puff(x, y, col, n, spd = 40, life = 0.4, size = 1) {
@@ -666,7 +574,6 @@ function puff(x, y, col, n, spd = 40, life = 0.4, size = 1) {
 }
 function num(x, y, v, col = '#fff8e6', big = false) { state.nums.push({ x, y, v, t: 0.7, col, big }); }
 function hurt(h, dmg) {
-  if (state.save.god) return false; // God mode: nobody on the team is hurt
   if (h.downed || h.inv > 0) return false;
   h.hp -= dmg; h.inv = h.kind === 'bunny' ? tune.invuln : 0.5; h.flash = 0.15;
   num(h.x, h.y - 16, dmg, '#ff6070');
@@ -681,7 +588,6 @@ function hurt(h, dmg) {
 }
 function hitFoe(f, dmg, ang, knock, fromHammer, big) {
   if (f.dead) return;
-  if (state.save.god) dmg = Math.max(dmg, tune.godDamage); // God mode: every blow at full power
   f.hp -= dmg; f.flash = 0.1; f.squash = 0.14;
   const kb = f.kind === 'boss' ? 0.15 : f.kind === 'beetle' ? 0.5 : 1;
   f.kx += Math.cos(ang) * knock * kb; f.ky += Math.sin(ang) * knock * kb;
@@ -835,7 +741,6 @@ function updSwing(p, dt) {
       if (hits) SFX.hit();
     } else if (!fling) SFX.swing();
     if (S.bell && p.swingCount % tune.bellEvery === 0) shockwave(p);
-    hitPillars(p, s);
   }
   if (!aoe && s.t >= s.wu && s.t <= s.wu + s.ac) {
     let hits = 0;
@@ -959,10 +864,10 @@ function updFoe(f, dt) {
   const toward = spd => moveBody(f, dx / d * spd * sm * dt, dy / d * spd * sm * dt);
   const heroesNear = (x, y, rad) => state.heroes.filter(h => !h.downed && Math.hypot(h.x - x, h.y - y) < rad + h.r);
   switch (f.kind) {
-    case 'mush': case 'mimic':
-      if (f.st === 'move') { toward(f.kind === 'mimic' ? tune.mimicSpeed : tune.mushSpeed); if (d < 24 && f.cd <= 0) { f.st = 'wind'; f.t = tune.mushWindup; f.max = f.t; } }
+    case 'mush':
+      if (f.st === 'move') { toward(tune.mushSpeed); if (d < 24 && f.cd <= 0) { f.st = 'wind'; f.t = tune.mushWindup; f.max = f.t; } }
       else if (f.st === 'wind' && f.t <= 0) {
-        heroesNear(f.x, f.y, tune.mushRadius).forEach(h => hurt(h, f.kind === 'mimic' ? tune.mimicDamage : tune.mushDamage));
+        heroesNear(f.x, f.y, tune.mushRadius).forEach(h => hurt(h, tune.mushDamage));
         puff(f.x, f.y, '#8a55a0', 12, 70, 0.4); state.shake = Math.max(state.shake, 1.5); SFX.slam();
         f.st = 'rest'; f.t = 0.8;
       } else if (f.st === 'rest' && f.t <= 0) { f.st = 'move'; f.cd = 0.4; }
@@ -1048,79 +953,34 @@ function updFoe(f, dt) {
 }
 
 function roomClear() {
-  room.locked = false; room.cleared = true; state.cell.cleared = true;
+  room.locked = false; room.cleared = true;
   state.hitstop = Math.max(state.hitstop, tune.clearHitstop); state.shake = Math.max(state.shake, 3);
   SFX.clear(); state.clearT = 1.4;
-  events.push({ type: 'clear', floor: state.floor, room: state.cell.kind });
-  if (room.kind === 'boss') { banner('蛾后倒下了！', '寶箱房的門打開了：去領獎', 3); return; }
+  events.push({ type: 'clear', floor: state.floor, room: state.roomIdx });
+  if (room.kind === 'boss') { state.winT = 2.5; return; }
   const P = player();
   if (S.carrotHeal && !P.downed && P.hp < P.maxHp) { P.hp = Math.min(P.maxHp, P.hp + S.carrotHeal); num(P.x, P.y - 20, '+' + S.carrotHeal, '#8cc05e'); }
   for (const h of state.heroes) if (h.downed && h.kind !== 'bunny') { h.downed = false; h.hp = 1; }
-  const fight = room.chestFight; room.chestFight = false;
-  if (room.pillarFight) { room.pillarFight = false; return; } // a wrong pillar's foes: try another
-  if (fight === 'cursed') { // the curse is beaten: rare cards and a pile of coins
-    burstCoins(room.chest.x, room.chest.y - 6, tune.chestCoins);
-    room.chest = state.cell.chest = null;
+  if (room.chestFight) { // the curse is beaten: rare cards and a pile of coins
+    room.chestFight = false;
+    for (let i = 0; i < tune.chestCoins; i++) { const a = rng() * Math.PI * 2, s = 40 + rng() * 60; state.coins.push({ x: room.chest.x, y: room.chest.y - 6, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0 }); }
+    room.chest = null;
     state.rewardCards = shuffled(RARE).slice(0, tune.rewardCards); state.rewardDelay = tune.rewardDelay; state.rewardRare = true;
     return;
   }
-  if (fight === 'key') { // the key was in this chest
-    state.keys++; SFX.pick(); events.push({ type: 'key' });
-    banner(state.floor === 3 ? '拿到王房鑰匙！' : '拿到鑰匙！', '去打開地圖上紅色的那扇門', 2.4);
-    return;
-  }
-  if (fight === 'treasure' || fight === 'mimic') { // a chest's reward: cards to pick from, once the coins fly in
-    burstCoins(room.chest.x, room.chest.y - 6, tune.treasureCoins);
-    state.rewardCards = rollCards(); state.rewardDelay = tune.rewardDelay;
-    return;
-  }
-  // Sometimes a cursed chest after a plain fight: a gamble the player may take or leave.
-  if (room.kind === 'fight' && !state.firstReward && rng() < tune.chestChance) {
+  // Sometimes a cursed chest: a gamble the player may take or leave.
+  if (!state.firstReward && rng() < tune.chestChance) {
     const cx = 11 * TS, free = y => !solidAt(cx, y) && !solidAt(cx - 8, y) && !solidAt(cx + 8, y);
     const y = [7 * TS + 12, 9 * TS + 12, 4 * TS + 12].find(free);
-    if (y) room.chest = state.cell.chest = { x: cx, y, kind: 'cursed', open: false };
+    if (y) room.chest = { x: cx, y };
   }
-}
-function burstCoins(x, y, n) {
-  for (let i = 0; i < n; i++) { const a = rng() * Math.PI * 2, sp = 40 + rng() * 60; state.coins.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 0 }); }
-}
-function rollCards() {
+  // The reward: a few cards to pick from, shown once the coins have flown in.
   const left = POOL.slice(), cards = [];
   if (state.firstReward) { cards.push('fire'); left.splice(left.indexOf('fire'), 1); }
   while (cards.length < tune.rewardCards && left.length) cards.push(left.splice(Math.floor(rng() * left.length), 1)[0]);
-  if (state.hard && rng() < tune.hardRare) cards[cards.length - 1] = RARE[Math.floor(rng() * RARE.length)]; // the pass's luck
-  return cards;
+  state.rewardCards = cards; state.rewardDelay = tune.rewardDelay;
 }
-// The colour pillars: strike one with the hammer. The right one gives a reward; a wrong one crumbles and lets foes out.
-function hitPillars(p, s) {
-  if (!room.pillars || room.locked || state.cell.solved) return;
-  const reach = s.kind === 'heavy' ? tune.heavyRadius : S.range * (s.kind === 'fling' ? tune.combo3Reach : 1);
-  for (const pl of room.pillars) {
-    if (pl.gone) continue;
-    const dx = pl.x - p.x, dy = pl.y - 8 - (p.y - 5), d = Math.hypot(dx, dy);
-    if (d > reach + 9) continue;
-    if (s.kind !== 'heavy' && Math.abs(angDiff(Math.atan2(dy, dx), s.aim)) > Math.PI / 2 && d > 14) continue;
-    strikePillar(pl); return;
-  }
-}
-function crumble(pl) { pl.gone = true; room.grid[pl.ty * RW + pl.tx] = 0; puff(pl.x, pl.y - 8, '#9490ae', 14, 60, 0.5); puff(pl.x, pl.y - 8, PILLAR_COL[pl.col], 8, 50, 0.4); }
-function strikePillar(pl) {
-  state.shake = Math.max(state.shake, 3); SFX.hit();
-  events.push({ type: 'pillar', right: pl.right });
-  if (pl.right) {
-    pl.lit = true; state.cell.solved = true;
-    puff(pl.x, pl.y - 12, PILLAR_COL[pl.col], 24, 90, 0.6);
-    for (const o of room.pillars) if (o !== pl && !o.gone) crumble(o);
-    burstCoins(pl.x, pl.y - 6, tune.pillarCoins);
-    state.rewardCards = rollCards(); state.rewardDelay = tune.rewardDelay;
-    banner(`${PILLAR_NAME[pl.col]}色柱子亮了！`, '選對了：獎勵出現', 2); SFX.clear();
-  } else {
-    crumble(pl);
-    room.locked = true; room.pillarFight = true; state.clearT = 0;
-    placeFoes(foeList(state.floor, 0), false, player().x, player().y);
-    banner('選錯了！', '打倒跑出來的怪物，再試別的柱子', 2); tone(90, 0.5, 'sawtooth', 0.3, 0.5);
-  }
-}
+
 // ---- The backpack: drag pieces, rotate with R ----------------------------------------------
 // Two layouts: the plain backpack, and the reward screen (cards on the left, the backpack on the right).
 const BP = { x: 470, y: 180, cs: 64 };
@@ -1134,33 +994,15 @@ function setLayout(reward) {
 }
 function openChest() {
   const ch = room.chest; ch.open = true;
+  room.locked = true; room.chestFight = true;
+  const kinds = state.floor === 1 ? ['mush', 'spit', 'beetle'] : ['mush', 'spit', 'beetle', 'candle'];
+  const list = []; for (let i = 0; i < tune.chestElites; i++) list.push(kinds[Math.floor(rng() * kinds.length)]);
+  placeFoes(list, true);
   state.shake = Math.max(state.shake, 4); state.clearT = 0;
-  events.push({ type: 'chest', kind: ch.kind });
-  if (ch.kind === 'final') { // the treasure past the queen
-    burstCoins(ch.x, ch.y - 6, tune.finalCoins); state.finalOpen = true; SFX.clear();
-    banner('塔頂的寶藏！', '摸女神像回到營火', 2.4);
-    return;
-  }
-  room.locked = true; room.chestFight = ch.kind;
-  const P = player();
-  if (ch.kind === 'cursed') {
-    const kinds = state.floor === 1 ? ['mush', 'spit', 'beetle'] : ['mush', 'spit', 'beetle', 'candle'];
-    const list = []; for (let i = 0; i < tune.chestElites; i++) list.push(kinds[Math.floor(rng() * kinds.length)]);
-    placeFoes(list, true, P.x, P.y);
-    puff(ch.x, ch.y - 6, '#ff3048', 20, 80, 0.6);
-    tone(90, 0.6, 'sawtooth', 0.3, 0.5); tone(140, 0.5, 'square', 0.15, 0.6);
-    banner('詛咒！', '打倒精英敵人，寶箱的稀有道具就是你的', 2.2);
-  } else if (ch.kind === 'mimic') { // it was never a chest
-    const m = makeFoe('mimic', ch.x, ch.y); m.spawn = 0; m.cd = 0.6; state.foes.push(m);
-    placeFoes(foeList(state.floor, -2), false, P.x, P.y);
-    puff(ch.x, ch.y - 6, '#2b1d2f', 16, 70, 0.5);
-    tone(70, 0.4, 'sawtooth', 0.3, 0.8); SFX.slam();
-    banner('是寶箱怪！', '假裝成寶箱的怪物：打倒牠就有獎勵', 2);
-  } else { // a treasure or the key: foes come out first, and the doors shut till they fall
-    placeFoes(foeList(state.floor, tune.chestFoesExtra), false, P.x, P.y);
-    puff(ch.x, ch.y - 6, '#ffd76b', 14, 70, 0.5); tone(140, 0.4, 'square', 0.2, 0.5);
-    banner('寶箱裡跑出怪物！', '清完怪物，門才會打開', 2);
-  }
+  puff(ch.x, ch.y - 6, '#ff3048', 20, 80, 0.6);
+  tone(90, 0.6, 'sawtooth', 0.3, 0.5); tone(140, 0.5, 'square', 0.15, 0.6);
+  banner('詛咒！', '打倒精英敵人，寶箱的稀有道具就是你的', 2.2);
+  events.push({ type: 'chest' });
 }
 function openReward() {
   state.reward = { cards: state.rewardCards, done: false, rare: !!state.rewardRare }; state.rewardRare = false;
@@ -1285,24 +1127,6 @@ function updateCampMenu() {
     }
   });
 }
-function updateAltarMenu() {
-  if (pressed('KeyE') || pressed('Escape')) { state.altarMenu = false; return; }
-  let pick = pressed('Digit1') ? 1 : pressed('Digit2') ? 2 : 0;
-  if (mouseClick) {
-    const row = [1, 2].find(i => Math.abs(my - (250 + i * 100)) < 40 && Math.abs(mx - W / 2) < 360);
-    if (!row) { state.altarMenu = false; return; }
-    pick = row;
-  }
-  if (pick === 2 && state.save.coins < tune.passCost) { tone(160, 0.15, 'square', 0.15); return; }
-  if (!pick) return;
-  if (pick === 2) { state.save.coins -= tune.passCost; writeSave(); }
-  state.hard = pick === 2; state.offered = true; state.altarMenu = false; room.sealed = false;
-  const [ax, ay] = ALTAR; puff(ax, ay - 10, state.hard ? '#a060c0' : '#ffd76b', 24, 70, 0.6);
-  SFX.pick(); tone(520, 0.3, 'triangle', 0.2, 1.5);
-  banner(state.hard ? '收下了黑燭通行證' : '收下了胡蘿蔔', state.hard ? '困難的塔：怪物更多更硬，獎勵更好' : '一般的塔：門打開了', 2.4);
-  state.tip = { text: '往上走進門：闖塔！', t: 99 };
-  events.push({ type: 'offer', hard: state.hard });
-}
 function bank() {
   if (state.banked) return;
   state.banked = true; state.gainedCoins = state.runCoins;
@@ -1419,7 +1243,7 @@ function drawTelegraph(f) { // drawn over the darkness: a warning is never hidde
   const k = 1 - Math.max(0, f.t) / (f.max || 1), cx = f.x - state.cam.x, cy = f.y - state.cam.y;
   const pulse = 0.35 + 0.25 * Math.sin(state.t * 30);
   w.save();
-  if (f.kind === 'mush' || f.kind === 'mimic') {
+  if (f.kind === 'mush') {
     w.fillStyle = `rgba(232,67,74,${0.18 + 0.2 * k})`; w.beginPath(); w.arc(cx, cy, tune.mushRadius * k, 0, Math.PI * 2); w.fill();
     w.strokeStyle = `rgba(255,96,112,${pulse + 0.3})`; w.lineWidth = 1; w.beginPath(); w.arc(cx, cy, tune.mushRadius, 0, Math.PI * 2); w.stroke();
   } else if (f.kind === 'beetle' || (f.kind === 'boss' && f.pat === 'dive')) {
@@ -1451,46 +1275,19 @@ function drawCampfire(x, y) {
   w.fillStyle = '#f4a33a'; w.fillRect(sx - 3, sy - 11 + f, 6, 7);
   w.fillStyle = '#ffd76b'; w.fillRect(sx - 1, sy - 12 - (2 - f), 2, 6);
 }
-function drawDoors() {
-  for (const d in state.cell.links) {
-    const [tx, ty] = DOOR_T[d][0], horiz = d === 'n' || d === 's';
-    const sx = tx * TS - state.cam.x, sy = ty * TS - state.cam.y, ww = horiz ? 32 : 16, hh = horiz ? 16 : 32;
-    if (room.keyLock[d]) { // iron, with a keyhole
-      w.fillStyle = '#2b1d2f'; w.fillRect(sx, sy, ww, hh);
-      w.fillStyle = '#4a4a66'; w.fillRect(sx + 1, sy + 1, ww - 2, hh - 2);
-      w.fillStyle = '#737c8e'; for (let i = 0; i < 4; i++) horiz ? w.fillRect(sx + 3 + i * 8, sy + 2, 2, hh - 4) : w.fillRect(sx + 2, sy + 3 + i * 8, ww - 4, 2);
-      w.fillStyle = '#ffd76b'; w.fillRect(sx + ww / 2 - 2, sy + hh / 2 - 3, 4, 4); w.fillStyle = '#2b1d2f'; w.fillRect(sx + ww / 2 - 1, sy + hh / 2 - 2, 2, 3);
-    } else if (room.locked || room.sealed) { // barred
-      w.fillStyle = '#5b3a28'; w.fillRect(sx, sy + (horiz ? 2 : 0), ww, horiz ? 14 : hh);
-      w.fillStyle = '#8c5b3b'; for (let i = 0; i < 4; i++) horiz ? w.fillRect(sx + 1 + i * 8, sy + 3, 6, 12) : w.fillRect(sx + 2, sy + 1 + i * 8, 12, 6);
-      w.fillStyle = '#e8434a'; w.fillRect(sx + ww / 2 - 1, sy + hh / 2 - 1, 2, 3);
-    } else {
-      w.fillStyle = '#120c1c'; w.fillRect(sx + (horiz ? 1 : 0), sy + (horiz ? 0 : 1), horiz ? 30 : 16, horiz ? 16 : 30);
-      if (d === 'n') { w.fillStyle = '#3a2a40'; for (let i = 0; i < 3; i++) w.fillRect(sx + 3, sy + 3 + i * 4, 26, 2); }
-      if (Math.floor(state.t * 3) % 2) { w.fillStyle = '#ffd76b'; w.fillRect(sx + ww / 2 - 1, sy + hh / 2 - 1, 2, 2); }
-    }
+function drawDoor() {
+  const sx = 10 * TS - state.cam.x, sy = -state.cam.y;
+  if (room.locked) {
+    w.fillStyle = '#5b3a28'; w.fillRect(sx, sy + 2, 32, 14);
+    w.fillStyle = '#8c5b3b'; for (let i = 0; i < 4; i++) w.fillRect(sx + 1 + i * 8, sy + 3, 6, 12);
+    w.fillStyle = '#2b1d2f'; w.fillRect(sx, sy + 6, 32, 1); w.fillRect(sx, sy + 12, 32, 1);
+    w.fillStyle = '#e8434a'; w.fillRect(sx + 15, sy + 8, 2, 3);
+  } else {
+    w.fillStyle = '#120c1c'; w.fillRect(sx + 1, sy, 30, 16);
+    w.fillStyle = '#3a2a40'; for (let i = 0; i < 3; i++) w.fillRect(sx + 3, sy + 3 + i * 4, 26, 2);
+    if (Math.floor(state.t * 3) % 2) { w.fillStyle = '#ffd76b'; w.fillRect(sx + 15, sy + 13, 2, 2); }
   }
 }
-function drawStairs(x, y) { // stone steps going up, narrower at the top
-  const cx = Math.round(x - state.cam.x), by = Math.round(y - state.cam.y) + 10;
-  for (let i = 0; i < 4; i++) {
-    const ww = 26 - i * 4, yy = by - i * 6;
-    w.fillStyle = '#2b1d2f'; w.fillRect(cx - ww / 2, yy - 6, ww, 7);
-    w.fillStyle = room.locked ? '#5a566e' : i % 2 ? '#9490ae' : '#c4c0d8'; w.fillRect(cx - ww / 2 + 1, yy - 5, ww - 2, 4);
-  }
-}
-function drawPillar(pl) {
-  const sx = Math.round(pl.x - state.cam.x), sy = Math.round(pl.y - state.cam.y), c = PILLAR_COL[pl.col];
-  shadow(pl.x, pl.y, 14);
-  w.fillStyle = '#2b1d2f'; w.fillRect(sx - 7, sy - 24, 14, 25);
-  w.fillStyle = '#5a566e'; w.fillRect(sx - 6, sy - 4, 12, 4);
-  w.fillStyle = c; w.fillRect(sx - 5, sy - 20, 10, 16);
-  w.fillStyle = 'rgba(255,255,255,0.35)'; w.fillRect(sx - 4, sy - 19, 2, 14);
-  w.fillStyle = '#9490ae'; w.fillRect(sx - 6, sy - 23, 12, 3);
-  if (pl.lit && Math.floor(state.t * 4) % 2) { w.fillStyle = '#fff8e6'; w.fillRect(sx - 1, sy - 16, 2, 6); }
-}
-const ALTAR = [5 * TS + 8, 5 * TS + 12];
-const STATUE = [11 * TS, 5 * TS + 10];
 function drawPed(p) {
   const sx = Math.round(p.x - state.cam.x), sy = Math.round(p.y - state.cam.y);
   w.fillStyle = '#2b1d2f'; w.fillRect(sx - 7, sy - 4, 14, 6);
@@ -1510,11 +1307,7 @@ function lights() { // light sources in world pixels: [x, y, radius]
   }
   for (const s of state.shots) L.push([s.x, s.y, 8]);
   for (const p of room.peds) L.push([p.x, p.y - 10, 26]);
-  if (!room.locked && !room.sealed) for (const d in state.cell.links) if (!room.keyLock[d]) L.push([...DOOR_C[d], 26]);
-  if (room.kind === 'camp') L.push([ALTAR[0], ALTAR[1] - 12, state.offered ? 40 : 30]);
-  if (room.kind === 'start' || room.kind === 'treasure') L.push([STATUE[0], STATUE[1] - 10, 44]);
-  if (room.kind === 'stairs' && !room.locked) L.push([11 * TS, 7 * TS, 34]);
-  if (room.pillars) for (const pl of room.pillars) if (!pl.gone) L.push([pl.x, pl.y - 12, pl.lit ? 50 : 22]);
+  if (!room.locked) L.push([11 * TS, 8, 30]);
   if (room.chest && !room.chest.open) L.push([room.chest.x, room.chest.y - 6, 30]);
   return L;
 }
@@ -1548,18 +1341,15 @@ function drawWorld() {
   w.fillStyle = room.pal.top; w.fillRect(-EX, 0, VW + 2 * EX, VH); // beyond the room's walls: more wall, a shade darker
   w.fillStyle = 'rgba(8,6,20,0.45)'; w.fillRect(-EX, 0, VW + 2 * EX, VH);
   w.drawImage(room.canvas, -cam.x, -cam.y);
-  drawDoors();
-  if (room.kind === 'camp') { drawCampfire(11 * TS, 7 * TS); shadow(ALTAR[0], ALTAR[1], 16); sprAt(SPR.altar, ALTAR[0], ALTAR[1], false, false); }
-  if (room.kind === 'stairs') drawStairs(11 * TS, 7 * TS);
-  if (room.kind === 'start' || room.kind === 'treasure') { shadow(STATUE[0], STATUE[1], 12); sprAt(SPR.statue, STATUE[0], STATUE[1], false, false); }
+  drawDoor();
+  if (room.kind === 'camp') drawCampfire(11 * TS, 7 * TS);
   room.peds.forEach(drawPed);
   if (room.chest && !room.chest.open) {
-    const c = room.chest, b = c.kind === 'mimic' ? 0 : Math.floor(state.t * 3) % 2; // a mimic holds too still
-    shadow(c.x, c.y, 14); sprAt(c.kind === 'cursed' ? SPR.chest : c.kind === 'final' ? SPR.gold : SPR.box, c.x, c.y - b, false, false);
+    const c = room.chest, b = Math.floor(state.t * 3) % 2;
+    shadow(c.x, c.y, 14); sprAt(SPR.chest, c.x, c.y - b, false, false);
   }
   for (const c of state.coins) { const s = SPR.coin; w.drawImage(s.img, Math.round(c.x - cam.x - 3), Math.round(c.y - cam.y - 6)); }
-  const all = [...state.heroes.map(h => ({ y: h.y, d: () => drawHero(h) })), ...state.foes.filter(f => !f.dead).map(f => ({ y: f.y, d: () => drawFoe(f) })),
-    ...(room.pillars || []).filter(pl => !pl.gone).map(pl => ({ y: pl.y, d: () => drawPillar(pl) }))];
+  const all = [...state.heroes.map(h => ({ y: h.y, d: () => drawHero(h) })), ...state.foes.filter(f => !f.dead).map(f => ({ y: f.y, d: () => drawFoe(f) }))];
   all.sort((a, b) => a.y - b.y).forEach(o => o.d());
   for (const s of state.shots) {
     const sx = Math.round(s.x - cam.x), sy = Math.round(s.y - cam.y);
@@ -1597,10 +1387,8 @@ function drawHud() {
   ctx.fillStyle = k >= 1 ? '#fff8e6' : '#8a7a90'; ctx.fillRect(26, 52, 100 * k, 6);
   ctx.imageSmoothingEnabled = false; ctx.drawImage(SPR.coin.img, 24, 70, 24, 24); ctx.imageSmoothingEnabled = true;
   text(`${state.runCoins}`, 56, 83, 22, '#ffd76b', 'left');
-  if (state.keys > 0) { ctx.imageSmoothingEnabled = false; ctx.drawImage(SPR.i_key.img, 24, 102, 24, 24); ctx.imageSmoothingEnabled = true; text(`× ${state.keys}`, 56, 115, 20, '#ffd76b', 'left'); }
-  const where = state.floor === 0 ? ROOM_NAME.camp : `第 ${state.floor} 層 · ${ROOM_NAME[room.kind]}${state.hard ? ' · 通行證' : ''}`;
+  const where = state.floor === 0 ? '營火 · 塔底' : room.kind === 'boss' ? '第 3 層 · 塔頂' : `第 ${state.floor} 層 · 房間 ${state.roomIdx + 1} / ${CONFIG.encounters[state.floor - 1].length}`;
   text(where, W / 2, 30, 22, '#fff8e6');
-  if (state.save.god) text('God 模式', W / 2, 58, 16, '#ffd76b');
   state.heroes.slice(1).forEach((a, i) => {
     const y = 28 + i * 30;
     text(`${ALLY[a.kind].name} AI`, W - 120, y, 18, a.downed ? '#9a8aa0' : '#fff8e6', 'right');
@@ -1619,36 +1407,19 @@ function drawHud() {
     text(ITEMS[p.type].name, sx + off, sy - 40, 20, '#ffd76b');
     text(ITEMS[p.type].desc, sx + off, sy - 16, 15, '#fff8e6');
   });
-  if (room.chest && !room.chest.open && !state.packOpen && !room.locked) {
-    const c = room.chest, cursed = c.kind === 'cursed', fin = c.kind === 'final', name = cursed ? '詛咒寶箱' : fin ? '塔頂的寶箱' : '寶箱';
-    const [cx, cy] = worldToScreen(c.x, c.y - 12);
-    const near = Math.hypot(P.x - c.x, P.y - c.y) < 22;
-    text(near ? K('E', '互動') + '：打開' + name : name, cx, cy - 26, 18, near ? (cursed ? '#ff8090' : '#ffd76b') : (cursed ? '#e8c8f0' : '#e8d8c0'));
-    if (near) text(cursed ? '會跑出精英敵人 · 打贏才拿得到稀有道具 · 不想賭就直接走' : fin ? '通關的獎勵' : '會跑出怪物 · 清完門才會開', cx, cy - 2, 15, '#fff8e6');
+  if (room.chest && !room.chest.open && !state.packOpen) {
+    const [cx, cy] = worldToScreen(room.chest.x, room.chest.y - 12);
+    const near = Math.hypot(P.x - room.chest.x, P.y - room.chest.y) < 22;
+    text(near ? K('E', '互動') + '：打開詛咒寶箱' : '詛咒寶箱', cx, cy - 26, 18, near ? '#ff8090' : '#e8c8f0');
+    if (near) text('會跑出精英敵人 · 打贏才拿得到稀有道具 · 不想賭就直接走', cx, cy - 2, 15, '#fff8e6');
   }
-  if (room.kind === 'start' || room.kind === 'treasure') {
-    const [sx, sy] = worldToScreen(STATUE[0], STATUE[1] - 18);
-    const done = room.kind === 'treasure' && state.finalOpen, near = Math.hypot(P.x - STATUE[0], P.y - STATUE[1]) < 26;
-    text(done && near ? K('E', '互動') + '：摸女神像，回到營火' : '女神像', sx, sy - 30, 18, done ? '#ffd76b' : '#e8d8c0');
-  }
-  if (room.kind === 'stairs' && !room.locked) { const [sx, sy] = worldToScreen(11 * TS, 7 * TS - 14); text('樓梯：踩上去往上一層', sx, sy - 24, 18, '#ffd76b'); }
-  for (const d in room.keyLock) if (room.keyLock[d] && Math.hypot(P.x - DOOR_C[d][0], P.y - DOOR_C[d][1]) < 40) {
-    const [sx, sy] = worldToScreen(...DOOR_C[d]);
-    text(state.keys > 0 ? '走過去用鑰匙開門' : '鎖住了：去別的房間找鑰匙', Math.max(160, Math.min(W - 160, sx)), Math.max(150, Math.min(H - 120, sy + (d === 'n' ? 70 : -40))), 18, '#ffd76b');
-  }
-  if (room.kind === 'camp') {
-    const [ax, ay] = worldToScreen(ALTAR[0], ALTAR[1] - 18);
-    const nearA = Math.hypot(P.x - ALTAR[0], P.y - ALTAR[1]) < 28;
-    text(state.offered ? (state.hard ? '祭壇：已獻上黑燭通行證' : '祭壇：已獻上胡蘿蔔') : nearA ? K('E', '互動') + '：獻上供品' : '祭壇', ax, ay - 34, 18, state.offered ? '#e8d8c0' : '#ffd76b');
-  }
-  drawMap();
   if (room.kind === 'camp') {
     const [fx, fy] = worldToScreen(11 * TS, 7 * TS);
     const near = Math.hypot(P.x - 11 * TS, P.y - 7 * TS) < 30;
     text(near ? K('E', '互動') + '：用胡蘿蔔幣升級' : '營火', fx, fy + 30, 18, near ? '#ffd76b' : '#e8d8c0');
     text(`存下的胡蘿蔔幣：${state.save.coins}`, fx, fy + 56, 16, '#e8d8c0');
     const [dx, dy] = worldToScreen(11 * TS, 16);
-    text(state.offered ? '往上走進門：闖塔！' : '門被封住了：先獻上供品', dx, dy + 40, 18, '#fff8e6');
+    text('往上走進門：闖塔！', dx, dy + 40, 18, '#fff8e6');
   }
   for (const n of state.nums) {
     const [sx, sy] = worldToScreen(n.x, n.y - (0.7 - n.t) * 14);
@@ -1663,7 +1434,7 @@ function drawHud() {
     text(state.banner.sub, W / 2, 285, 20, '#e8d8c0');
     ctx.globalAlpha = 1;
   }
-  if (state.clearT > 0 && !(state.banner && state.banner.t > 0)) text('清除！', W / 2, 200, 44, '#ffd76b');
+  if (state.clearT > 0 && !(state.banner && state.banner.t > 0)) text(room.kind === 'boss' ? '塔頂的燈亮了！' : '清除！', W / 2, 200, 44, '#ffd76b');
   if (P.downed && P.downT > 0 && state.heroes.some(h => h !== P && !h.downed)) {
     text('兔兔倒下了！夥伴正趕來扶你', W / 2, 330, 30, '#ff8090');
     text(`${P.downT.toFixed(1)} 秒`, W / 2, 372, 24, '#fff8e6');
@@ -1773,42 +1544,6 @@ function drawPack() {
   if (state.packHint) text(state.packHint, R ? 520 : W / 2, R ? 660 : 650, 20, '#ffd76b');
   if (touchMode) text('拖著道具時，另一根手指點一下＝旋轉', R ? 520 : W / 2, R ? 696 : 690, 15, '#e8d8c0');
 }
-function drawMap() { // the floor so far: rooms seen, the one you are in, the locked door in red
-  const M = state.map; if (!M || state.floor === 0) return;
-  const cs = 22, gap = 6, mw = M.w * (cs + gap) - gap, mh = M.h * (cs + gap) - gap;
-  const ox = W - 24 - mw, oy = state.heroes.length > 1 ? 118 : 24;
-  ctx.fillStyle = 'rgba(12,8,22,0.6)'; ctx.fillRect(ox - 8, oy - 8, mw + 16, mh + 16);
-  const known = c => c.visited || Object.values(c.links).some(o => o.visited && !o.off);
-  for (const c of M.cells) {
-    if (!known(c)) continue;
-    const x = ox + c.x * (cs + gap), y = oy + c.y * (cs + gap);
-    for (const d of ['e', 's']) { const o = c.links[d]; if (o && !o.off && (c.visited || o.visited)) {
-      ctx.fillStyle = c.keyLock[d] ? '#e8434a' : '#8a7a90';
-      if (d === 'e') ctx.fillRect(x + cs, y + cs / 2 - 2, gap, 4); else ctx.fillRect(x + cs / 2 - 2, y + cs, 4, gap);
-    } }
-    ctx.fillStyle = c === state.cell ? '#ffd76b' : c.visited ? '#6a5a78' : 'rgba(106,90,120,0.35)';
-    ctx.fillRect(x, y, cs, cs);
-    if (!c.visited) continue;
-    const mx2 = x + cs / 2, my2 = y + cs / 2;
-    if (c.kind === 'start') { ctx.fillStyle = '#fff8e6'; ctx.fillRect(mx2 - 2, my2 - 5, 4, 10); }
-    if (c.kind === 'stairs') text('▲', mx2, my2 + 1, 14, '#fff8e6');
-    if (c.kind === 'boss') { ctx.fillStyle = '#e8434a'; ctx.fillRect(mx2 - 4, my2 - 4, 8, 8); }
-    if (c.chest && !c.chest.open) { ctx.fillStyle = c.chest.kind === 'cursed' ? '#a060c0' : '#cf8f4f'; ctx.fillRect(mx2 - 5, my2 - 3, 10, 7); }
-    if (c.pillars && !c.solved) c.pillars.forEach((pl, k) => { if (!pl.gone) { ctx.fillStyle = PILLAR_COL[k]; ctx.fillRect(x + 3 + (k % 2) * 11, y + 3 + Math.floor(k / 2) * 11, 5, 5); } });
-  }
-}
-function drawAltarMenu() {
-  ctx.fillStyle = 'rgba(12,8,22,0.88)'; fillAll();
-  text('祭壇：獻上供品', W / 2, 160, 40, '#ffd76b');
-  text('獻上什麼，就進哪一種塔（每次闖塔都會重新產生地圖）', W / 2, 215, 18, '#fff8e6');
-  const can = state.save.coins >= tune.passCost;
-  text('1　胡蘿蔔 · 一般', W / 2 - 320, 340, 26, '#fff8e6', 'left'); text('免費', W / 2 + 320, 340, 22, '#ffd76b', 'right');
-  text('一般的塔', W / 2 - 290, 372, 17, '#e8d8c0', 'left');
-  text('2　黑燭通行證 · 困難', W / 2 - 320, 440, 26, can ? '#e8c8f0' : '#9a8aa0', 'left'); text(`${tune.passCost} 幣`, W / 2 + 320, 440, 22, can ? '#ffd76b' : '#9a8aa0', 'right');
-  text(`怪物血量 ×${tune.hardHp}、每間多 ${tune.hardExtra} 隻 · 獎勵卡有機會出現稀有道具`, W / 2 - 290, 472, 17, '#e8d8c0', 'left');
-  text(`存下的胡蘿蔔幣：${state.save.coins}`, W / 2, 540, 18, '#e8d8c0');
-  text(K('按 1 或 2 獻上 · E 關閉', '點一行獻上 · 點空白處關閉'), W / 2, 600, 20, '#e8d8c0');
-}
 function drawCampMenu() {
   ctx.fillStyle = 'rgba(12,8,22,0.88)'; fillAll();
   text('營火升級', W / 2, 150, 40, '#ffd76b');
@@ -1831,12 +1566,12 @@ const scenes = {
       w.fillStyle = '#a68061'; w.fillRect(0, 0, VW, VH);
       w.fillStyle = '#3c3e60'; w.fillRect(0, 95, VW, 85);
       const heroes = [['bunny', '兔兔（玩家）'], ['fox', '狐狸 AI'], ['hedgehog', '刺蝟 AI'], ['squirrel', '松鼠 AI']];
-      const foes = [['mush', '蘑菇蟲'], ['beetle', '衝撞甲蟲'], ['spit', '吐刺蟲'], ['candle', '蠟燭靈'], ['wisp', '鬼火'], ['mimic', '寶箱怪'], ['boss', '暗燭蛾后']];
+      const foes = [['mush', '蘑菇蟲'], ['beetle', '衝撞甲蟲'], ['spit', '吐刺蟲'], ['candle', '蠟燭靈'], ['wisp', '鬼火'], ['boss', '暗燭蛾后']];
       heroes.forEach(([k], i) => { const x = 50 + i * 72; shadow(x, 60, 10); sprAt(SPR[k], x, 60, false, false); if (k === 'bunny') { sprAt(SPR.lantern, x - 6, 56, false, false); w.save(); w.translate(x + 3, 54); w.rotate(0.75); w.drawImage(SPR.hammer.img, -3, -13); w.restore(); } });
-      foes.forEach(([k], i) => { const x = 24 + i * 45; shadow(x, 150, 10); sprAt(SPR[k], x, 150, false, false); });
+      foes.forEach(([k], i) => { const x = 28 + i * 53; shadow(x, 150, 10); sprAt(SPR[k], x, 150, false, false); });
       blitWorld();
       heroes.forEach(([, n], i) => text(n, (50 + i * 72) * SC, 72 * SC, 18, '#fff8e6'));
-      foes.forEach(([, n], i) => text(n, (24 + i * 45) * SC, 162 * SC, 18, '#fff8e6'));
+      foes.forEach(([, n], i) => text(n, (28 + i * 53) * SC, 162 * SC, 18, '#fff8e6'));
       text('角色一覽', W / 2, 30, 26, '#ffd76b');
     },
   },
@@ -1845,7 +1580,6 @@ const scenes = {
       state.t += dt;
       if (pressed('KeyT')) { state.save.ai = !state.save.ai; writeSave(); SFX.place(); }
       if (mouseClick && mx > W - 420 && my > 220 && my < 262) { state.save.ai = !state.save.ai; writeSave(); SFX.place(); return; }
-      if (pressed('KeyG') || (mouseClick && mx > W - 420 && my > 330 && my < 372)) { state.save.god = !state.save.god; writeSave(); SFX.place(); return; }
       if (pressed('Enter') || pressed('Space') || mouseClick) {
         if (touchMode && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); // Android and iPad; an iPhone ignores it
         reset(); scene = 'play';
@@ -1874,12 +1608,11 @@ const scenes = {
       blitWorld();
       text(TITLE, W / 2, 96, 60, '#fff8e6');
       text('看起來很療癒，打起來很硬派', W / 2, 152, 22, '#ffd76b');
-      (touchMode ? ['左半邊拖曳：移動（推到底、沒怪物時奔跑）', '攻擊鈕：點＝自動瞄準，按住拖曳＝自己瞄準（三段連擊）', '重擊鈕：按住蓄力（可拖曳瞄準），放開重砸', '衝刺鈕：閃避（一開始就無敵）', '背包鈕：拖曳擺放 · 互動鈕：寶箱、祭壇與營火'] : CONTROLS)
+      (touchMode ? ['左半邊拖曳：移動（推到底、沒怪物時奔跑）', '攻擊鈕：點＝自動瞄準，按住拖曳＝自己瞄準（三段連擊）', '重擊鈕：按住蓄力（可拖曳瞄準），放開重砸', '衝刺鈕：閃避（一開始就無敵）', '背包鈕：拖曳擺放 · 互動鈕：寶箱與營火'] : CONTROLS)
         .forEach((c, i) => text(c, 40, 240 + i * 34, 18, '#e8d8c0', 'left'));
       text(`${K('T', '點這裡')}：AI 夥伴 ${state.save.ai ? '開' : '關'}`, W - 40, 240, 20, state.save.ai ? '#8cc05e' : '#ff8090', 'right');
       text(state.save.ai ? '四人隊伍：你是兔兔' : '一個人闖塔，倒下就結束', W - 40, 274, 18, '#e8d8c0', 'right');
       text('爬上 3 層，打倒暗燭蛾后', W - 40, 308, 18, '#e8d8c0', 'right');
-      text(`${K('G', '點這裡')}：God 模式 ${state.save.god ? '開（無敵、一擊打倒）' : '關'}`, W - 40, 352, 20, state.save.god ? '#ffd76b' : '#9a8aa0', 'right');
       if (IOS && !STANDALONE && !(sfs && sfs.strategy === 'swipe')) { // Safari's bars can't be hidden by a page: the home screen opens it full screen
         ctx.fillStyle = 'rgba(12,8,22,0.8)'; ctx.fillRect(W / 2 - 360, H - 132, 720, 50);
         text('想全螢幕玩：Safari 分享 → 加入主畫面，再從主畫面打開', W / 2, H - 107, 20, '#ffd76b');
@@ -1894,7 +1627,6 @@ const scenes = {
         updatePack(); return;
       }
       if (state.campMenu) { updateCampMenu(); return; }
-      if (state.altarMenu) { updateAltarMenu(); return; }
       if (pressed('KeyP') || pressed('Escape')) { scene = 'pause'; return; }
       if ((pressed('Tab') || pressed('KeyI')) && !player().downed) { openPack(); return; }
       const P = player();
@@ -1950,21 +1682,9 @@ const scenes = {
         state.rewardDelay -= dt;
         if (state.rewardDelay <= 0 && state.coins.length === 0) { openReward(); events.push({ type: 'reward', cards: state.reward.cards.slice() }); return; }
       }
-      if (pressed('KeyE') && !P.downed) {
-        if (room.chest && !room.chest.open && !room.locked && !state.rewardCards && Math.hypot(P.x - room.chest.x, P.y - room.chest.y) < 22) openChest();
-        else if (room.kind === 'camp' && Math.hypot(P.x - 11 * TS, P.y - 7 * TS) < 30) state.campMenu = true;
-        else if (room.kind === 'camp' && !state.offered && Math.hypot(P.x - ALTAR[0], P.y - ALTAR[1]) < 28) state.altarMenu = true;
-        else if (room.kind === 'treasure' && state.finalOpen && !state.rewardCards && Math.hypot(P.x - STATUE[0], P.y - STATUE[1]) < 26 && !state.winT) {
-          state.winT = 0.8; state.flash = 0.3; SFX.clear(); tone(520, 0.6, 'triangle', 0.25, 1.5);
-        }
-      }
-      // A locked door opens to a key carried up to it.
-      for (const d in room.keyLock) if (room.keyLock[d] && state.keys > 0 && !room.locked && Math.hypot(P.x - DOOR_C[d][0], P.y - DOOR_C[d][1]) < 22) unlockDoor(d);
-      if (!room.locked && !room.sealed && !state.rewardCards && !P.downed && state.roomT > 0.35) {
-        const d = exitDir(P);
-        if (d) { goThrough(d); return; }
-        if (room.kind === 'stairs' && Math.hypot(P.x - 11 * TS, P.y - 7 * TS) < 10) { SFX.door(); state.fadeIn = 0.35; startFloor(state.floor + 1); return; }
-      }
+      if (room.chest && !room.chest.open && !room.locked && !state.rewardCards && pressed('KeyE') && Math.hypot(P.x - room.chest.x, P.y - room.chest.y) < 22) openChest();
+      if (room.kind === 'camp' && pressed('KeyE') && Math.hypot(P.x - 11 * TS, P.y - 7 * TS) < 30) state.campMenu = true;
+      if (!room.locked && !state.rewardCards && P.y < TS + 8 && P.x > 10 * TS && P.x < 12 * TS && !P.downed) { nextRoom(); return; }
       // Win and loss.
       if (state.winT > 0) { state.winT -= dt; if (state.winT <= 0) { bank(); scene = 'results'; events.push({ type: 'win' }); } }
       const alliesUp = state.heroes.some(h => h !== P && !h.downed);
@@ -1982,7 +1702,6 @@ const scenes = {
       drawHud();
       if (state.packOpen) drawPack();
       if (state.campMenu) drawCampMenu();
-      if (state.altarMenu) drawAltarMenu();
     },
   },
   pause: {
@@ -1994,7 +1713,7 @@ const scenes = {
     draw() {
       scenes.play.draw(); ctx.fillStyle = 'rgba(12,8,22,0.78)'; fillAll();
       text('兔兔倒下了……', W / 2, H / 2 - 70, 52, '#ff8090');
-      const where = room.kind === 'boss' ? '塔頂的王房' : state.floor === 0 ? '營火' : `第 ${state.floor} 層`;
+      const where = room.kind === 'boss' ? '塔頂' : state.floor === 0 ? '營火' : `第 ${state.floor} 層 · 房間 ${state.roomIdx + 1}`;
       text(`走到了 ${where} · 帶回 ${state.gainedCoins} 枚胡蘿蔔幣`, W / 2, H / 2, 24, '#fff8e6');
       text('胡蘿蔔幣可以在營火升級', W / 2, H / 2 + 40, 18, '#e8d8c0');
       text(K('R 或 Enter：回到營火', '點一下回到營火'), W / 2, H / 2 + 100, 26, '#ffd76b');
@@ -2006,7 +1725,7 @@ const scenes = {
       scenes.play.draw(); ctx.fillStyle = 'rgba(12,8,22,0.72)'; fillAll();
       text('塔頂的燈點亮了！', W / 2, H / 2 - 70, 52, '#ffd76b');
       const m = Math.floor(state.runT / 60), s = Math.floor(state.runT % 60);
-      text(`${state.hard ? '黑燭通行證 · 困難' : '一般'} · 用時 ${m} 分 ${String(s).padStart(2, '0')} 秒 · 帶回 ${state.gainedCoins} 枚胡蘿蔔幣`, W / 2, H / 2, 24, '#fff8e6');
+      text(`用時 ${m} 分 ${String(s).padStart(2, '0')} 秒 · 帶回 ${state.gainedCoins} 枚胡蘿蔔幣`, W / 2, H / 2, 24, '#fff8e6');
       text(K('Enter：回到營火，再闖一次', '點一下回到營火，再闖一次'), W / 2, H / 2 + 90, 26, '#ffd76b');
     },
   },
@@ -2041,8 +1760,7 @@ function drawTouch() {
     ctx.strokeStyle = 'rgba(255,248,230,0.18)'; ctx.beginPath(); ctx.arc(sx, 560, STICK_R, 0, Math.PI * 2); ctx.stroke();
     text('拖曳移動', sx, 560, 18, 'rgba(255,248,230,0.5)');
   }
-  const near = (room.chest && !room.chest.open && !room.locked && Math.hypot(P.x - room.chest.x, P.y - room.chest.y) < 22) || (room.kind === 'camp' && Math.hypot(P.x - 11 * TS, P.y - 7 * TS) < 30)
-    || (room.kind === 'camp' && !state.offered && Math.hypot(P.x - ALTAR[0], P.y - ALTAR[1]) < 28) || (room.kind === 'treasure' && state.finalOpen && Math.hypot(P.x - STATUE[0], P.y - STATUE[1]) < 26);
+  const near = (room.chest && !room.chest.open && Math.hypot(P.x - room.chest.x, P.y - room.chest.y) < 22) || (room.kind === 'camp' && Math.hypot(P.x - 11 * TS, P.y - 7 * TS) < 30);
   if (touchAim) { // aiming by hand: the finger's knob on the button (no line on the field)
     const dx = touchAim.x - touchAim.x0, dy = touchAim.y - touchAim.y0, d = Math.hypot(dx, dy);
     const k = d > 70 ? 70 / d : 1;
