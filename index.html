@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="提燈兔">
 <meta name="theme-color" content="#0b0814">
 <!-- The build this page is: "dev" here; tools/deploy-lantern-hop.sh stamps it and version.json in dist/, and update-check.js compares them. -->
-<meta name="build" content="20261129-155503">
+<meta name="build" content="20261129-161635">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="icon" href="assets/icon-192.png">
 <title>提燈兔 Lantern Hop</title>
@@ -228,9 +228,6 @@ const PAL = { k: '#2b1d2f', w: '#f6ecd9', W: '#dccbb2', p: '#f3a6b8', e: '#1b102
   v: '#8a55a0', V: '#4a2a5a', u: '#2e1a3a', g: '#8cc05e', G: '#4f7d3c', s: '#ccd3de', S: '#737c8e', c: '#fff8e6',
   n: '#7cc4ea', N: '#3a7cb0', x: '#4a3550' };
 const SRC = {
-  bunny: ['..kk....kk..', '.kpwk..kwpk.', '.kpwk..kwpk.', '.kpwk..kwpk.', '.kwwkkkkwwk.', 'kwwwwwwwwwwk',
-    'kwwewwwwewwk', 'kwpwwkkwwpwk', 'kwwwwwwwwwwk', '.kwwwwwwwwk.', 'kwwwwwwwwwwk', 'kwwWwwwwWwwk',
-    '.kwwwwwwwwk.', '..kwwkkwwk..', '...kk..kk...'],
   fox: ['k..........k', 'kok......kok', 'kook....kook', 'koookkkkoook', 'kooooooooook', 'kooeooooeook',
     'kowwwkkwwwok', '.kwwwwwwwwk.', '..kooooook..', '.koowwwwook.', '.koowwwwookk', '..kooooookyk',
     '..kok..kok.k', '...k....k...'],
@@ -332,6 +329,40 @@ for (const key in CHEST_LOOK) {
     if (key === 'gold') for (const [x, c] of [[6, '#8e2c34'], [11, '#2c7a52']]) R(c, x, 2, 1, 2);
   });
 }
+// The hero: a person drawn as layers stacked in order, so clothes can be swapped later (a paper doll).
+// Each layer is 16 x 22; '.' lets the layer below show. Letters take their colour from the look.
+const DOLL_W = 16, DOLL_H = 22;
+const DOLL = {
+  body: ['................', '................', '................', '....kkkkkkkk....', '...kssssssssk...', '...kssssssssk...',
+    '...kssssssssk...', '...ksssessesk...', '...ksssessesk...', '...kSsmssssmk...', '....kSsssssk....', '.....kkkkkk.....',
+    '....kssssssk....', '...kssssssssk...', '...kssssssssk...', '...kssssssssk...', '...ksssssssssk..', '....kssssssk....',
+    '....kssssssk....', '....kssk..kssk..', '....kssk..kssk..', '....kkkk..kkkk..'],
+  pants: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '....kppppppk....', '....kpPppPpk....', '....kppk..kppk..'],
+  shoes: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '....kfffk.kfffk.', '....kkkkk.kkkkk.'],
+  shirt: ['', '', '', '', '', '', '', '', '', '', '', '.....kcddck.....', '....kccddcck....', '...kCccddccck...', '...kCccccccck...',
+    '...kCcccccccsk..', '...kbbbbbbbbk...', '....kCccccck....', '....kkkkkkkk....'],
+  hair: ['................', '.....kkkkkk.....', '....khhhhhhkk...', '...khhhhhhhhhk..', '..khhhhhhhhhhhk.', '..khHhhhhhhhhhk.',
+    '..khHhhk........', '..khHk..........', '..khHk..........', '..kHHk..........', '...kk...........'],
+};
+const DOLL_WALK = { // the step: legs apart (the body's legs are left out so no skin shows beside them)
+  body: { 19: '................', 20: '................', 21: '................' },
+  pants: { 19: '...kppk...kppk..' },
+  shoes: { 20: '..kfffk...kfffk.', 21: '..kkkkk...kkkkk.' },
+};
+const DOLL_ORDER = ['body', 'pants', 'shoes', 'shirt', 'hair'];
+const LOOK = { skin: ['#f6d5b4', '#dcae88'], eye: '#1b1022', blush: '#f3a6b8', hair: ['#7a4a2c', '#4f2e1a'],
+  shirt: ['#3f7fb8', '#2b5a86'], trim: '#e8cfa0', belt: '#6b4428', pants: ['#4a3a52', '#33283a'], shoes: '#5b3a28' };
+function paintDoll(look, walk) {
+  const col = { k: '#2b1d2f', s: look.skin[0], S: look.skin[1], e: look.eye, m: look.blush, h: look.hair[0], H: look.hair[1],
+    c: look.shirt[0], C: look.shirt[1], d: look.trim, b: look.belt, p: look.pants[0], P: look.pants[1], f: look.shoes };
+  return paintSprite(DOLL_W, DOLL_H, R => {
+    for (const layer of DOLL_ORDER) DOLL[layer].forEach((row0, y) => {
+      const row = (walk && DOLL_WALK[layer] && DOLL_WALK[layer][y]) || row0;
+      for (let x = 0; x < row.length; x++) if (row[x] !== '.') R(col[row[x]], x, y);
+    });
+  });
+}
+SPR.bunny = paintDoll(LOOK, false); SPR.bunnyWalk = paintDoll(LOOK, true); // 'bunny' stays the hero's id in the code
 SPR.mimic = paintSprite(18, 19, (R, eyes) => { // the lid thrown open: a maw full of teeth
   const L = CHEST_LOOK.box;
   chestBase(R, L, 11); chestLid(R, L, 0);
@@ -1724,7 +1755,8 @@ function drawHammer(p) {
 }
 function drawHero(h) {
   if (h.inv > 0 && !h.downed && h.dash <= 0 && Math.floor(state.t * 20) % 2 && h.kind === 'bunny') return;
-  const s = SPR[h.kind], bob = h.moving && !h.downed ? (Math.floor(h.walkT * 10) % 2) : 0;
+  const step = h.moving && !h.downed ? Math.floor(h.walkT * 10) % 2 : 0;
+  const s = h.kind === 'bunny' && step ? SPR.bunnyWalk : SPR[h.kind], bob = step;
   shadow(h.x, h.y, 10);
   if (h.downed) {
     const sx = Math.round(h.x - state.cam.x), sy = Math.round(h.y - state.cam.y - 4);
