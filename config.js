@@ -12,6 +12,7 @@ window.CONFIG = {
   touchAimDead:  { value: 30,   min: 5,   max: 80,  step: 5 },    // logical px a finger drags off the attack or heavy button before it aims by hand
   touchFade:     { value: 0.15, min: 0,   max: 1,   step: 0.05 }, // a button's strength while a foe, a spike or a warning is under it
   camPad:        { value: 40,   min: 0,   max: 120, step: 4 },    // px the camera may follow past the room's edge, so corners leave the buttons
+  camEase:       { value: 12,   min: 2,   max: 40,  step: 1 },    // how fast the camera catches up (per second); it eases into a sealed room
 
   godDamage:     { value: 9999, min: 10,  max: 9999, step: 10 }, // God mode (title, G): the least a blow deals; the team takes no harm
 

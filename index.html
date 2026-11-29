@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="提燈兔">
 <meta name="theme-color" content="#0b0814">
 <!-- The build this page is: "dev" here; tools/deploy-lantern-hop.sh stamps it and version.json in dist/, and update-check.js compares them. -->
-<meta name="build" content="20261129-145421">
+<meta name="build" content="20261129-145758">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="icon" href="assets/icon-192.png">
 <title>提燈兔 Lantern Hop</title>
@@ -603,11 +603,10 @@ function enterCell(cell) {
   state.roomT = 0;
   state.runCoins += state.coins.length; state.coins = []; // coins left in the last room are swept up, not flown through walls
   if (!cell.cleared && cell.foes.length) {
-    room.locked = true; pullAllies(cell);
+    pullAllies(cell); sealRoom();
     state.foes = (cell.sleepers || []).map(z => { const f = makeFoe(z.kind, z.x, z.y); f.spawn = 0; f.face = z.flip ? -1 : 1; return f; });
     cell.sleepers = [];
     for (const f of state.foes) puff(f.x, f.y - 10, '#fff8e6', 4, 30, 0.3);
-    SFX.door(); state.shake = Math.max(state.shake, 2);
   }
   if (cell.kind === 'boss') banner('塔頂 · 暗燭蛾后', '牠的翅膀會吹出尖刺，衝過來前地上會亮紅線');
   if (cell.kind === 'treasure') banner('寶箱房', '打開寶箱，再摸女神像回到營火');
@@ -621,10 +620,16 @@ function startFloor(f) {
   for (const c of state.map.cells) if (!c.cleared && c.foes.length) // asleep in their rooms, away from the doorways
     c.sleepers = pickSpots(c, c.foes, Object.values(c.pass).map(ps => [ps.cx, ps.cy, 5 * TS])).map(([x, y, k]) => ({ kind: k, x, y, flip: rng() < 0.5 }));
   state.runCoins += state.coins.length;
-  state.foes = []; state.shots = []; state.coins = []; state.parts = []; state.rings = []; state.trail = [];
+  state.foes = []; state.shots = []; state.coins = []; state.parts = []; state.rings = []; state.trail = []; state.camF = null;
   const s = state.map.start; room = s; placeHeroes(s.ox + 11 * TS, s.oy + 10 * TS);
   banner(`第 ${f} 層`, ['找到鑰匙，打開鎖住的門，門後是往上的樓梯', '蠟燭靈出現了：先打召喚的本體', '最後一層：找到王房鑰匙，蛾后在塔頂等你'][f - 1]);
   enterCell(s);
+}
+function sealRoom() { // the way in and out slams shut: bars drop into every doorway of the room till its foes fall
+  room.locked = true; state.sealT = 0;
+  for (const d in room.pass) { const ps = room.pass[d]; puff(ps.cx, ps.cy + 8, '#c8b090', 10, 50, 0.5); }
+  tone(70, 0.35, 'square', 0.3, 0.5); tone(110, 0.25, 'sawtooth', 0.15, 0.6);
+  state.shake = Math.max(state.shake, 3);
 }
 function unlockPass(ps) {
   state.keys--; ps.a.keyLock[ps.d] = false; ps.b.keyLock[OPP[ps.d]] = false;
@@ -1194,7 +1199,7 @@ function strikePillar(pl) {
     banner(`${PILLAR_NAME[pl.col]}色柱子亮了！`, '選對了：獎勵出現', 2); SFX.clear();
   } else {
     crumble(pl);
-    room.locked = true; room.pillarFight = true; state.clearT = 0;
+    sealRoom(); room.pillarFight = true; state.clearT = 0;
     placeFoes(foeList(state.floor, 0), false, player().x, player().y);
     banner('選錯了！', '打倒跑出來的怪物，再試別的柱子', 2); tone(90, 0.5, 'sawtooth', 0.3, 0.5);
   }
@@ -1219,7 +1224,7 @@ function openChest() {
     banner('塔頂的寶藏！', '摸女神像回到營火', 2.4);
     return;
   }
-  room.locked = true; room.chestFight = ch.kind;
+  sealRoom(); room.chestFight = ch.kind;
   const P = player();
   if (ch.kind === 'cursed') {
     const kinds = state.floor === 1 ? ['mush', 'spit', 'beetle'] : ['mush', 'spit', 'beetle', 'candle'];
@@ -1540,10 +1545,13 @@ function drawDoors() {
       w.fillStyle = '#4a4a66'; w.fillRect(sx + 1, sy + 1, ww - 2, hh - 2);
       w.fillStyle = '#737c8e'; for (let i = 0; i < 4; i++) horiz ? w.fillRect(sx + 3 + i * 8, sy + 2, 2, hh - 4) : w.fillRect(sx + 2, sy + 3 + i * 8, ww - 4, 2);
       w.fillStyle = '#ffd76b'; w.fillRect(sx + ww / 2 - 2, sy + hh / 2 - 3, 4, 4); w.fillStyle = '#2b1d2f'; w.fillRect(sx + ww / 2 - 1, sy + hh / 2 - 2, 2, 3);
-    } else if (why) { // barred
+    } else if (why) { // barred; the bars of a room just sealed are still dropping
+      const k = room.locked && (ps.a === room || ps.b === room) ? Math.min(1, (state.sealT ?? 1) / 0.22) : 1;
+      w.save(); w.beginPath(); w.rect(sx, sy, ww, hh); w.clip(); w.translate(0, -(1 - k) * hh);
       w.fillStyle = '#5b3a28'; w.fillRect(sx, sy, ww, hh);
       w.fillStyle = '#8c5b3b'; for (let i = 0; i < 4; i++) horiz ? w.fillRect(sx + 1 + i * 8, sy + 1, 6, hh - 2) : w.fillRect(sx + 1, sy + 1 + i * 8, ww - 2, 6);
       w.fillStyle = '#e8434a'; w.fillRect(sx + ww / 2 - 1, sy + hh / 2 - 1, 2, 3);
+      w.restore();
     } else { // the camp's way into the tower
       w.fillStyle = '#120c1c'; w.fillRect(sx + 1, sy, ww - 2, hh);
       w.fillStyle = '#3a2a40'; for (let i = 0; i < 3; i++) w.fillRect(sx + 3, sy + 3 + i * 4, ww - 6, 2);
@@ -1661,6 +1669,12 @@ function drawWorld() {
   for (const r of state.rings) { w.strokeStyle = `rgba(${r.col || '255,215,107'},${r.t / 0.3})`; w.lineWidth = 2; w.beginPath(); w.arc(r.x - cam.x, r.y - cam.y, r.r, 0, Math.PI * 2); w.stroke(); }
   for (const p of state.parts) { w.fillStyle = p.col; w.globalAlpha = Math.max(0, Math.min(1, p.life / p.max * 1.5)); w.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), p.size, p.size); }
   w.globalAlpha = 1;
+  if (room.locked && state.floor > 0) { // sealed in: outside the room fades away
+    const rx = room.ox - cam.x, ry = room.oy - cam.y;
+    w.fillStyle = 'rgba(8,6,20,0.75)';
+    w.fillRect(-EX, -2, VW + 2 * EX, ry + 2); w.fillRect(-EX, ry + CH, VW + 2 * EX, VH);
+    w.fillRect(-EX, ry, rx + EX, CH); w.fillRect(rx + CW, ry, VW + EX, CH);
+  }
   drawDark();
   for (const f of state.foes) { drawTelegraph(f); drawEyes(f); }
   // Revive rings over the fallen.
@@ -1998,6 +2012,7 @@ const scenes = {
       state.t += dt; state.roomT += dt; if (state.floor > 0) state.runT += dt;
       state.shake *= 0.85; if (state.flash > 0) state.flash -= dt;
       if (state.clearT > 0) state.clearT -= dt;
+      if (state.sealT !== undefined) state.sealT += dt;
       updPlayer(P, dt);
       state.heroes.forEach((a, i) => { if (i > 0) updAlly(a, i, dt); });
       for (const f of state.foes) if (!f.dead) updFoe(f, dt);
@@ -2070,8 +2085,13 @@ const scenes = {
       }
       // The camera follows the bunny, in whole pixels.
       const pad = tune.camPad; // past the walls is more wall, so a corner can come out from under the buttons
-      state.cam.x = Math.round(Math.max(-pad, Math.min(world.TW * TS - VW + pad, P.x - VW / 2)));
-      state.cam.y = Math.round(Math.max(-pad, Math.min(world.TH * TS - VH + pad, P.y - 8 - VH / 2)));
+      const sealed = room.locked && state.floor > 0; // sealed in: the camera stays in the room
+      const x0 = sealed ? room.ox - pad : -pad, x1 = sealed ? room.ox + CW - VW + pad : world.TW * TS - VW + pad;
+      const y0 = sealed ? room.oy - pad : -pad, y1 = sealed ? room.oy + CH - VH + pad : world.TH * TS - VH + pad;
+      const tx = Math.max(x0, Math.min(x1, P.x - VW / 2)), ty = Math.max(y0, Math.min(y1, P.y - 8 - VH / 2));
+      const cf = state.camF || (state.camF = { x: tx, y: ty }), ke = Math.min(1, dt * tune.camEase);
+      cf.x += (tx - cf.x) * ke; cf.y += (ty - cf.y) * ke;
+      state.cam.x = Math.round(cf.x); state.cam.y = Math.round(cf.y);
     },
     draw() {
       drawWorld();
