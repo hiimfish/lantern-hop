@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="提燈兔">
 <meta name="theme-color" content="#0b0814">
 <!-- The build this page is: "dev" here; tools/deploy-lantern-hop.sh stamps it and version.json in dist/, and update-check.js compares them. -->
-<meta name="build" content="20261129-152857">
+<meta name="build" content="20261129-153037">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="icon" href="assets/icon-192.png">
 <title>提燈兔 Lantern Hop</title>
@@ -1596,6 +1596,20 @@ function drawSleeper(z) { // a foe asleep in its room, till the bunny walks in
   w.fillStyle = '#c4c0d8'; w.fillRect(sx, sy, 3, 1); w.fillRect(sx + 1, sy + 1, 1, 1); w.fillRect(sx, sy + 2, 3, 1); // z
 }
 function drawStairs(st, locked, up) { // steps cut into the north wall: up into the dark, or the way back down
+  if (up) { // the way up looks like the camp's way into the tower: a dark doorway in the wall, steps inside, a blinking light
+    const sx = Math.round(st.x - state.cam.x) - 16, sy = Math.round(st.y - state.cam.y) - TS;
+    if (locked) { // barred while the room's foes are up
+      w.fillStyle = '#5b3a28'; w.fillRect(sx, sy + 2, 32, 14);
+      w.fillStyle = '#8c5b3b'; for (let i = 0; i < 4; i++) w.fillRect(sx + 1 + i * 8, sy + 3, 6, 12);
+      w.fillStyle = '#2b1d2f'; w.fillRect(sx, sy + 6, 32, 1); w.fillRect(sx, sy + 12, 32, 1);
+      w.fillStyle = '#e8434a'; w.fillRect(sx + 15, sy + 8, 2, 3);
+      return;
+    }
+    w.fillStyle = '#120c1c'; w.fillRect(sx + 1, sy, 30, 16);
+    w.fillStyle = '#3a2a40'; for (let i = 0; i < 3; i++) w.fillRect(sx + 3, sy + 3 + i * 4, 26, 2);
+    if (Math.floor(state.t * 3) % 2) { w.fillStyle = '#ffd76b'; w.fillRect(sx + 15, sy + 13, 2, 2); }
+    return;
+  }
   const sx = Math.round(st.x - state.cam.x) - 16, sy = Math.round(st.y - state.cam.y); // st.y: the foot of the wall
   w.fillStyle = '#2b1d2f'; w.fillRect(sx, sy - 14, 32, 14);
   w.fillStyle = '#120c1c'; w.fillRect(sx + 3, sy - 12, 26, 12); // the archway
