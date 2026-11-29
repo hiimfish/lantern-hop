@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="提燈兔">
 <meta name="theme-color" content="#0b0814">
 <!-- The build this page is: "dev" here; tools/deploy-lantern-hop.sh stamps it and version.json in dist/, and update-check.js compares them. -->
-<meta name="build" content="20261129-150349">
+<meta name="build" content="20261129-150932">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="icon" href="assets/icon-192.png">
 <title>提燈兔 Lantern Hop</title>
@@ -412,21 +412,20 @@ const PALS = [
 ];
 let room = null, world = null; // room: the cell the bunny is in; world: the floor's one map
 const CW = RW * TS, CH = RH * TS; // a room's size in world pixels
+const SXT = RW - 1, SYT = RH - 1; // tiles from one room to the next: neighbours share one wall
 function solidTile(tx, ty) {
   if (!world || tx < 0 || ty < 0 || tx >= world.TW || ty >= world.TH) return true;
   const i = ty * world.TW + tx, v = world.grid[i];
   if (v === 1 || v === 2) return true; // 2: a pillar
-  if (v === 3) { const ps = world.door.get(i); if (bodyNow && ALLY[bodyNow.kind] && friendsDoor(ps)) return false; return !!passShut(ps); } // a doorway
+  if (v === 3) return !!passShut(world.door.get(i)); // a doorway
   return false;
 }
 const solidAt = (x, y) => solidTile(Math.floor(x / TS), Math.floor(y / TS));
-let bodyNow = null; // the body being moved: a friend may pass a sealed room's bars
 function collides(e) {
-  const r = e.r; bodyNow = e;
-  const hit = solidAt(e.x - r, e.y - r) || solidAt(e.x + r, e.y - r) || solidAt(e.x - r, e.y + r) || solidAt(e.x + r, e.y + r);
-  bodyNow = null; return hit;
+  const r = e.r;
+  return solidAt(e.x - r, e.y - r) || solidAt(e.x + r, e.y - r) || solidAt(e.x - r, e.y + r) || solidAt(e.x + r, e.y + r);
 }
-const friendsDoor = ps => !ps.needs && room && room.locked && (ps.a === room || ps.b === room); // bars a friend can lift
+const friendsDoor = ps => !ps.needs && room && room.locked && (ps.a === room || ps.b === room); // a sealed room's bars, which let a friend in
 function moveBody(e, dx, dy) { // axis by axis; true when a wall stopped it
   let hitWall = false;
   e.x += dx; if (collides(e)) { e.x -= dx; hitWall = true; if (!dy) slide(e, dx, 'x'); }
@@ -496,7 +495,7 @@ function genFloor(f) {
 function genTry(f, force) {
   const GW = tune.mapW, GH = tune.mapH, n = Math.min(GW * GH - (f === 3 ? 1 : 0), tune.mapRooms + tune.mapRoomsPerFloor * (f - 1));
   const cells = [], at = {};
-  const add = (x, y) => { const c = { x, y, ox: x * CW, oy: y * CH, id: f * 100 + cells.length, links: {}, keyLock: {}, kind: 'empty', visited: false, cleared: true, foes: [], chest: null }; cells.push(c); at[x + ',' + y] = c; return c; };
+  const add = (x, y) => { const c = { x, y, ox: x * SXT * TS, oy: y * SYT * TS, id: f * 100 + cells.length, links: {}, keyLock: {}, kind: 'empty', visited: false, cleared: true, foes: [], chest: null }; cells.push(c); at[x + ',' + y] = c; return c; };
   const free = (x, y) => x >= 0 && y >= 0 && x < GW && y < GH && !at[x + ',' + y];
   const start = add(Math.floor(rng() * GW), GH - 1);
   while (cells.length < n) {
@@ -531,7 +530,7 @@ function genTry(f, force) {
     if (c.kind === 'fight' || c.kind === 'stairs') { c.foes = foeList(f, 0); c.cleared = false; }
     if (c.kind === 'boss') { c.foes = ['boss']; c.cleared = false; }
     if (c.kind === 'chest' || c.kind === 'key' || c.kind === 'mimic') c.chest = { x: c.ox + 11 * TS, y: c.oy + 7 * TS + 12, kind: c.kind === 'chest' ? 'treasure' : c.kind, open: false };
-    if (c.kind === 'pillar') { const ans = Math.floor(rng() * 4); c.pillars = PILLAR_T.map(([x, y], k) => { const tx = c.x * RW + x, ty = c.y * RH + y; return { tx, ty, x: tx * TS + 8, y: ty * TS + 15, col: k, gone: false, lit: false, right: k === ans }; }); }
+    if (c.kind === 'pillar') { const ans = Math.floor(rng() * 4); c.pillars = PILLAR_T.map(([x, y], k) => { const tx = c.x * SXT + x, ty = c.y * SYT + y; return { tx, ty, x: tx * TS + 8, y: ty * TS + 15, col: k, gone: false, lit: false, right: k === ans }; }); }
   }
   if (f === 3 && !force) { // past the queen: the treasure room, through a doorway that opens when she falls
     const d = roomBeside(goal), t = add(goal.x + DIRS[d][0], goal.y + DIRS[d][1]);
@@ -542,16 +541,16 @@ function genTry(f, force) {
 }
 // The floor's one map: every room carved into a grid of rock, joined by doorways through the thick walls.
 function buildWorld(cells, cols, rows, pal) {
-  const TW = cols * RW, TH = rows * RH, grid = new Uint8Array(TW * TH).fill(1), door = new Map(), at = {};
+  const TW = cols * SXT + 1, TH = rows * SYT + 1, grid = new Uint8Array(TW * TH).fill(1), door = new Map(), at = {};
   const wd = { cols, rows, TW, TH, grid, door, at, cells, pal, passes: [] };
   for (const c of cells) {
     at[c.x + ',' + c.y] = c; c.pass = {}; c.peds = []; c.locked = false;
-    const X = c.x * RW, Y = c.y * RH;
+    const X = c.x * SXT, Y = c.y * SYT;
     for (let y = 1; y < RH - 1; y++) for (let x = 1; x < RW - 1; x++) grid[(Y + y) * TW + X + x] = 0;
     for (const [x0, y0, ww, hh] of TEMPLATES[c.tpl]) for (let y = y0; y < y0 + hh; y++) for (let x = x0; x < x0 + ww; x++) grid[(Y + y) * TW + X + x] = 1;
   }
   const open = (c, d, ps) => {
-    const X = c.x * RW, Y = c.y * RH;
+    const X = c.x * SXT, Y = c.y * SYT;
     for (const [x, y] of DOOR_T[d]) {
       const i = (Y + y) * TW + X + x; grid[i] = 3; door.set(i, ps); ps.tiles.push([X + x, Y + y]);
       for (let k = 1; k <= 3; k++) grid[(Y + y - DIRS[d][1] * k) * TW + X + x - DIRS[d][0] * k] = 0; // keep the way in clear
@@ -580,7 +579,7 @@ function passShut(ps) { // why a doorway is closed: 'key', 'bar' (a fight, or th
   if (room && room.locked && (ps.a === room || ps.b === room)) return 'bar';
   return '';
 }
-const cellAt = (x, y) => world.at[Math.floor(x / CW) + ',' + Math.floor(y / CH)];
+const cellAt = (x, y) => world.at[Math.floor(x / (SXT * TS)) + ',' + Math.floor(y / (SYT * TS))];
 function insideCell(c, e) { // well inside the room, past its doorway
   const lx = e.x - c.ox, ly = e.y - c.oy;
   return lx > TS + 6 && lx < CW - TS - 6 && ly > TS + 6 && ly < CH - TS - 6;
@@ -635,7 +634,7 @@ function unlockPass(ps) {
 }
 // Spots for foes in a room, away from the given [x, y, r] places; returns [x, y, kind] in world pixels.
 function pickSpots(cell, list, avoid) {
-  const spots = [], X = cell.x * RW, Y = cell.y * RH, TW = world.TW;
+  const spots = [], X = cell.x * SXT, Y = cell.y * SYT, TW = world.TW;
   for (let y = 2; y <= 11; y++) for (let x = 2; x <= 19; x++) {
     let ok = true;
     for (let yy = -1; yy <= 1 && ok; yy++) for (let xx = -1; xx <= 1; xx++) if (world.grid[(Y + y + yy) * TW + X + x + xx] !== 0) { ok = false; break; }
@@ -964,6 +963,13 @@ function updAlly(a, idx, dt) {
   }
   let tgt = null, bd = 1e9;
   const shutOut = room.locked && state.floor > 0 && !insideCell(room, a); // outside the sealed room: walk in first
+  if (shutOut) for (const d in room.pass) { // at the bars: they lift, and the friend is let in
+    const ps = room.pass[d];
+    if (!friendsDoor(ps) || Math.hypot(a.x - ps.cx, a.y - ps.cy) > 22) continue;
+    a.x = ps.cx - DIRS[d][0] * 24; a.y = ps.cy - DIRS[d][1] * 24; a.ti = undefined;
+    ps.liftT = state.t + 0.35; puff(a.x, a.y - 5, '#fff8e6', 6, 40, 0.3); tone(420, 0.12, 'triangle', 0.12);
+    return;
+  }
   if (!shutOut) for (const f of state.foes) {
     if (f.dead || f.spawn > 0) continue;
     const d = Math.hypot(f.x - a.x, f.y - a.y); if (d < bd) { bd = d; tgt = f; }
@@ -1542,7 +1548,7 @@ function drawDoors() {
       w.fillStyle = '#737c8e'; for (let i = 0; i < 4; i++) horiz ? w.fillRect(sx + 3 + i * 8, sy + 2, 2, hh - 4) : w.fillRect(sx + 2, sy + 3 + i * 8, ww - 4, 2);
       w.fillStyle = '#ffd76b'; w.fillRect(sx + ww / 2 - 2, sy + hh / 2 - 3, 4, 4); w.fillStyle = '#2b1d2f'; w.fillRect(sx + ww / 2 - 1, sy + hh / 2 - 2, 2, 3);
     } else if (why) { // barred; the bars of a room just sealed are still dropping
-      const near = friendsDoor(ps) && state.heroes.some((h, n) => n > 0 && !h.downed && h.x > x0 - 10 && h.x < x1 + 10 && h.y > y0 - 10 && h.y < y1 + 10);
+      const near = friendsDoor(ps) && (ps.liftT || 0) > state.t; // a friend just let in
       ps.lift = (ps.lift || 0) + ((near ? 1 : 0) - (ps.lift || 0)) * 0.25; // lifted for a friend walking through
       const k = (friendsDoor(ps) ? Math.min(1, (state.sealT ?? 1) / 0.22) : 1) * (1 - 0.85 * ps.lift);
       w.save(); w.beginPath(); w.rect(sx, sy, ww, hh); w.clip(); w.translate(0, -(1 - k) * hh);
