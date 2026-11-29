@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="提燈兔">
 <meta name="theme-color" content="#0b0814">
 <!-- The build this page is: "dev" here; tools/deploy-lantern-hop.sh stamps it and version.json in dist/, and update-check.js compares them. -->
-<meta name="build" content="20261129-155358">
+<meta name="build" content="20261129-155503">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="icon" href="assets/icon-192.png">
 <title>提燈兔 Lantern Hop</title>
@@ -2060,8 +2060,8 @@ function drawHud() {
     const done = room.kind === 'treasure' && state.finalOpen, near = Math.hypot(P.x - room.ox - STATUE[0], P.y - room.oy - STATUE[1]) < 36;
     text(done && near ? K('E', '互動') + '：摸女神像，回到營火' : '女神像', sx, sy - 30, 18, done ? '#ffd76b' : '#e8d8c0');
   }
-  if (room.down && !room.locked && Math.hypot(P.x - room.down.x, P.y - room.down.y) < 80) { const [sx, sy] = worldToScreen(room.down.x, room.down.y + 14); text(`樓梯：往下回第 ${state.floor - 1} 層`, sx, sy + 24, 18, '#8fd8ff'); }
-  if (room.stair && !room.locked) { const [sx, sy] = worldToScreen(room.stair.x, room.stair.y + 14); text('樓梯：往上走進去', sx, sy + 40, 18, '#ffd76b'); }
+  if (room.down && !room.locked && Math.hypot(P.x - room.down.x, P.y - room.down.y) < 80) { const [sx, sy] = worldToScreen(room.down.x, room.down.y - TS); text(`樓梯：往下回第 ${state.floor - 1} 層`, sx, Math.max(60, sy - 18), 18, '#8fd8ff'); }
+  if (room.stair && !room.locked) { const [sx, sy] = worldToScreen(room.stair.x, room.stair.y - TS); text('樓梯：往上走進去', sx, Math.max(60, sy - 18), 18, '#ffd76b'); }
   for (const d in room.pass || {}) { const ps = room.pass[d]; if (passShut(ps) === 'key' && Math.hypot(P.x - ps.cx, P.y - ps.cy) < 56) {
     const [sx, sy] = worldToScreen(ps.cx, ps.cy);
     text(state.keys > 0 ? '走過去用鑰匙開門' : '魔法封印：去別的房間找鑰匙', Math.max(160, Math.min(W - 160, sx)), Math.max(150, Math.min(H - 120, sy + (d === 'n' ? 80 : -50))), 18, '#ffd76b');
