@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="提燈兔">
 <meta name="theme-color" content="#0b0814">
 <!-- The build this page is: "dev" here; tools/deploy-lantern-hop.sh stamps it and version.json in dist/, and update-check.js compares them. -->
-<meta name="build" content="20261129-171911">
+<meta name="build" content="20261129-172724">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="icon" href="assets/icon-192.png">
 <title>提燈兔 Lantern Hop</title>
@@ -331,23 +331,24 @@ for (const key in CHEST_LOOK) {
 }
 // The hero: a person drawn as layers stacked in order, so clothes can be swapped later (a paper doll).
 // Each layer is 16 x 22; '.' lets the layer below show. Letters take their colour from the look.
-const DOLL_W = 20, DOLL_H = 34, DOLL_HAND = 17; // about three and a half heads tall; the hands hang 17 px above the feet
-// Lit from the upper left: each material has a light, a middle and a dark tone; the outline takes a dark shade of what it borders.
-// The heroine: long auburn hair down her back, a linen blouse under a laced leather bodice, leggings, leather boots.
+const DOLL_W = 20, DOLL_H = 34, DOLL_HAND = 15; // about three heads tall; the hands hang 15 px above the feet
+// Seen from the front, so the head sits square on the shoulders. Drawn as a left half and mirrored; the right half is a tone darker
+// (lit from the upper left). The outline takes a dark shade of what it borders.
+// The heroine: long auburn hair, a linen blouse under a laced leather bodice, leggings, leather boots.
 const DOLL = {
-  body: ['', '', '', '', '', '.........sssss......', '........sssSees.....', '........sssssisk....', '........Ssqssssk....', '.........Ssslsk.....', '..........Sssk......', '...........SS.......', '', '', '', '', '', '.........sS......Sk.', '........k........kk.', '.......k............', '', '.........k......k...', '', '', '', '', '', '', '', '', '', '', '', '..........k..k...k..'],
-  pants: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '..........kpPkpPk...', '..........kpPkpPk...', '..........kpPkpPk...', '..........kpPkpPk...', '..........kpPkpPk...', '..........kpPkpPk...', '..........kpPkpPk...'],
-  shoes: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '..........kwfkwfk...', '..........kfFkfFk...', '..........kfFkfFk...', '..........kfFkffFk..', '...........kk.kkk...'],
-  shirt: ['', '', '', '', '', '', '', '', '', '', '', '.............k......', '.........unnnnnnnNk.', '.........unkvccCkNk.', '.........unkvccCkNk.', '.........unkvcCCkNk.', '.........unkbbyBkNk.', '...........kvcCCk...', '.........kvccCCCk...', '.........kvccCCCk...', '.........kvcCCCCk...', '..........kkkkkk....'],
-  hair: ['........kkkk........', '......kkjjjhkk......', '.....kjjjhhhhhk.....', '....kjjhhhhhhhhk....', '....khhhhhhhhhhhk...', '....kHhhh.....hhk...', '....kHhh.......k....', '....kHHh............', '....kHHh............', '....kHHhh...........', '....kHHhhk..........', '...kHHHhhhk.........', '...kHHhhk...........', '...kHHhhk...........', '...kHHhhk...........', '...kHHhhk...........', '...kHHhhk...........', '....kHHhk...........', '.....kHk............', '......k.............'],
+  body: ['', '', '', '', '......sssssssS......', '......seesseeS......', '......siesseiS......', '......qssssssq......', '......sssSSssS......', '.......SsllsS.......', '........kssk........', '.........ss.........', '.........ss.........', '', '', '', '', '', '', '....ksS......SSk....', '....kk........kk....', '', '', '......k......k......', '', '', '', '', '', '', '', '', '', '.....k...kk...k.....'],
+  pants: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '......kppkkPPk......', '......kppkkPPk......', '......kppkkPPk......', '......kppkkPPk......', '......kppkkPPk......', '......kppkkPPk......'],
+  shoes: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '......kwfkkFfk......', '......kffkkFFk......', '.....kfffkkFFFk.....', '......kkk..kkk......'],
+  shirt: ['', '', '', '', '', '', '', '', '', '', '', '', '.....uuun..Nnnn.....', '.....unkvcCckNn.....', '.....unkvcCckNn.....', '.....unkvcCckNn.....', '.....unkvcCckNn.....', '.....unkbyyBkNn.....', '.....unkvcCckNn.....', '.......kvcCck.......', '......kvvcCcck......', '......kvvcCcck......', '......kvccCCck......', '.......kkkkkk.......'],
+  hair: ['......kkkkkkkk......', '....kkjjjjhhhhkk....', '...kjjjhhhhhhhhhk...', '..kjhhhhhhhhhhhhhk..', '..khhk........khhk..', '..khhk........khhk..', '..khhk........khhk..', '..khhk........khhk..', '..khhk........khhk..', '..khhhk......khhhk..', '..khhhhk....khhhhk..', '..khhhhhk..khhhhhk..', '.kHhk..........khHk.', '.kHhk..........khHk.', '.kHhk..........khHk.', '.kHhk..........khHk.', '.kHhk..........khHk.', '..kHk..........kHk..', '..kHk..........kHk..', '...k............k...'],
 };
 const DOLL_WALK = { // the step: legs apart
-  body: { 21: '.........k..........', 33: '.........k..k.k...k.' },
-  pants: { 21: '................k...', 22: '.........kpPk.kpPk..', 23: '.........kpPk.kpPk..', 24: '.........kpPk.kpPk..', 25: '.........kpPk.kpPk..', 26: '.........kpPk.kpPk..', 27: '.........kpPk.kpPk..', 28: '.........kpPk.kpPk..' },
-  shoes: { 29: '.........kwfk.kwfk..', 30: '.........kfFk.kfFk..', 31: '.........kfFk.kfFk..', 32: '.........kfFk.kffFk.', 33: '..........kk...kkk..' },
+  body: { 23: '....................', 33: '....k...k..k...k....' },
+  pants: { 23: '......k......k......', 24: '.....kppk..kPPk.....', 25: '.....kppk..kPPk.....', 26: '.....kppk..kPPk.....', 27: '.....kppk..kPPk.....', 28: '.....kppk..kPPk.....', 29: '.....kppk..kPPk.....' },
+  shoes: { 30: '.....kwfk..kFfk.....', 31: '.....kffk..kFFk.....', 32: '....kfffk..kFFFk....', 33: '.....kkk....kkk.....' },
 };
 const DOLL_ORDER = ['body', 'pants', 'shoes', 'shirt', 'hair'];
-const LOOK = { skin: ['#f0cfb4', '#cfa088'], eye: '#2a1a20', iris: '#4a7a5e', blush: '#e8a8a0', lips: '#c87878', hair: ['#c0703e', '#8a4426', '#5a2a18'],
+const LOOK = { skin: ['#f0cfb4', '#cfa088'], eye: '#2a1a20', iris: '#4a7a5e', blush: '#e8a8a0', lips: '#d89a92', hair: ['#c0703e', '#8a4426', '#5a2a18'],
   linen: ['#f2ece0', '#d4cab8', '#a49a88'], leather: ['#4f7050', '#34503a', '#203424'], belt: ['#5a3a24', '#3a2416'], buckle: '#d0b060',
   pants: ['#4a3a3a', '#2e2424'], shoes: ['#7a5238', '#4a3020', '#2e1c12'] };
 function shade(hex, k) { // toward a deep plum, k = how much of the colour stays
