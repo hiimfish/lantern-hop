@@ -7,6 +7,11 @@
 window.CONFIG = {
   seed: 1, // every gameplay random call reads rng(), seeded from this (or ?seed= in the address)
   volume: { value: 0.5, min: 0, max: 1, step: 0.05 },
+  touchTextScale: { value: 1.3, min: 1, max: 2, step: 0.05 }, // words on a phone (touch), times their size on a computer
+  touchSide:     { value: 1,    min: 0,   max: 1,   step: 0.1 },  // on a screen wider than 16:9, how far the buttons move out into the side (1 = to the edge)
+  touchAimDead:  { value: 30,   min: 5,   max: 80,  step: 5 },    // logical px a finger drags off the attack or heavy button before it aims by hand
+  touchFade:     { value: 0.15, min: 0,   max: 1,   step: 0.05 }, // a button's strength while a foe, a spike or a warning is under it
+  camPad:        { value: 40,   min: 0,   max: 120, step: 4 },    // px the camera may follow past the room's edge, so corners leave the buttons
 
   // ---- The bunny ----
   playerSpeed:   { value: 74,   min: 40,  max: 140, step: 2 },    // px/s

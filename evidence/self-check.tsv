@@ -1,38 +1,53 @@
-time	2026-11-29 05:51:20
-keep	lines	0	pinned	0
-checklist	L1	unlisted	-	Look: 現代 16-bit 像素風，整數倍放大、關閉平滑。圓滾短胖的小動物，誇張巨大的武器。配色：主角奶油白配粉紅耳朵；夥伴暖橘與棕（狐狸、刺蝟、松鼠）；敵人紫黑、紅眼，攻擊前地面閃紅預警；地面從第 1 層暖色石磚＋苔綠，逐層變成深藍黑；強調色是燈籠暖黃。招牌細節：兔子背上的燈籠光圈是畫面最亮處，越往上越暗、光圈越重要。every figure drawn, no emoji, no plain circles. *(guessed)*	
-checklist	L2	unlisted	-	References: Sephiria（可愛角色、背包格子式 build、硬派 roguelite 戰鬥），只參考玩法方向。	
-checklist	L3	unlisted	-	View: 2D · Camera: 俯視角，跟隨玩家	
-checklist	F1	unlisted	-	3 層塔，每層 4～5 間房，第 3 層頂端頭目	
-checklist	F2	unlisted	-	大武器近戰：前搖、分量、擊退、打擊停頓	
-checklist	F3	unlisted	-	衝刺閃避（衝刺開頭即無敵）	
-checklist	F4	unlisted	-	背包拼圖：5×4 格，道具有形狀可旋轉，相鄰加成（至少 8 種道具）	
-checklist	F5	unlisted	-	4 種敵人，各自攻擊不同（近戰蘑菇、衝撞甲蟲、遠程吐刺蟲、召喚蠟燭靈）＋頭目	
-checklist	F6	unlisted	-	越往上越暗：燈籠光圈視野	
-checklist	F7	unlisted	-	三位 AI 夥伴跟隨作戰、扶起倒地隊友 (thin stand-in)	
-checklist	F8	unlisted	-	死亡保留胡蘿蔔幣，營火小型永久升級（存在瀏覽器）	
-checklist	S1	unlisted	-	背包拼圖式 build · in the slice	
-checklist	S2	unlisted	-	越來越暗的地城 · in the slice	
-checklist	S3	unlisted	-	四人合作 · thin stand-in *(guessed)*	
-checklist	M1	unlisted	-	0–10 秒：兔子在塔底營火旁點亮燈籠，三位夥伴跟上，地上提示 WASD／空白鍵。10–30 秒：第一間房兩隻慢吞吞的蘑菇蟲；大錘一擊有分量（停頓、震動、擊退），牠們攻擊前地面閃紅，學會衝刺閃避。30–50 秒：清房，門開，掉出一件 L 形「火石」；背包打開，把它擺在大錘旁，格子亮起「相鄰：攻擊附帶燃燒」。50–60 秒：下一間房一錘下去敵人著火延燒，核心樂趣第一次兌現。	
-checklist	C1	unlisted	-	約 1 分半（第 1 層第 2～3 間房）出現會衝撞的甲蟲與遠程吐刺的敵人，不閃就掉一大截血；血量少、回血稀少。兔子倒下後夥伴有 3 秒能扶起，否則這輪結束。之後每層更暗、敵人更多，第 3 層頂端頭目。 *(provisional)*	
+time	2026-11-29 09:31:49
+keep	lines	2	pinned	2
+keep	1	same	swingWindup	0.17	0.17
+keep	1	same	swingRecover	0.24	0.24
+keep	1	same	hitstop	0	0
+keep	1	same	knockback	150	150
+keep	2	same	pickupRadius	30	30
+checklist	L1	pass	evidence/play.png	Look: 現代 16-bit 像素風，整數倍放大、關閉平滑。圓滾短胖的小動物，誇張巨大的武器。配色：主角奶油白配粉紅耳朵；夥伴暖橘與棕（狐狸、刺蝟、松鼠）；敵人紫黑、紅眼，攻擊前地面閃紅預警；地面從第 1 層暖色石磚＋苔綠，往上換成紫灰、藍灰（每層亮度相同）；強調色是燈籠暖黃。招牌細節：兔子背上的燈籠光圈是畫面最亮處。every figure drawn, no emoji, no plain circles. *(guessed)*	pixel sprites at 4x with no smoothing (index.html:196); cream bunny with pink ears, warm-coloured companions, purple foes with red eyes over the dark, red warning circle; lantern glow is the brightest spot; floor palettes go darker floor by floor (index.html:290)
+checklist	L2	pass	evidence/nearest-game.txt	References: Sephiria（可愛角色、背包格子式 build、硬派 roguelite 戰鬥），只參考玩法方向。	Sephiria taken as direction only: own animals, names, items and backpack UI
+checklist	L3	pass	evidence/play.png	View: 2D · Camera: 俯視角，跟隨玩家	2D top-down, camera follows the bunny in whole pixels (index.html:1332)
+checklist	F1	pass	config.js:104	3 層塔，每層 4～5 間房，第 3 層頂端頭目	3 floors of 4 rooms each, floor 3's last is the moth-queen boss
+checklist	F2	pass	index.html:558	大武器近戰：前搖、分量、擊退；打中時敵人壓扁、火花、低音與震動（沒有停頓）	windup, active window, recovery; knockback, hitstop (double on a kill) and shake on hit
+checklist	F3	pass	index.html:536	三段連擊（左揮 → 右揮 → 往前甩出去揮，衝一步、打得更遠）與按住蓄力的重砸（範圍攻擊）；揮擊時移動 70%、蓄力時 60%（比原本輕） *(you said)*	dash sets invulnerability from its first frame
+checklist	F4	pass	index.html:218	房間沒有怪物時按住 Shift 奔跑（1.6 倍速） *(you said)*	5x4 grid, shaped pieces rotated with R (index.html:224), adjacency to the hammer (index.html:220); 10 item kinds
+checklist	F5	pass	evidence/figures.png	手機觸控（橫向）：左半邊浮動虛擬搖桿（推到底、沒怪物時奔跑），右邊攻擊／重擊／衝刺／互動／背包／暫停按鈕，觸控時自動瞄準最近的敵人；選單、獎勵卡、結束畫面都能點；背包拖曳時另一根手指點一下＝旋轉 *(you said)*	mushroom slam, beetle charge (index.html:680), spitter 3-spike volley, candle that summons wisps (index.html:707), boss (index.html:727)
+checklist	F6	pass	index.html:1014	加入主畫面後全螢幕玩（沒有 Safari 網址列和分頁）：兔兔圖示、橫向全螢幕；在 iPhone Safari 裡開時，標題畫面提示「分享 → 加入主畫面」；畫面固定不捲動、只排在看得到的區域；關掉 iOS 的長按放大鏡、選字和縮放手勢；手機上文字放大 1.3 倍 *(you said)*	darkness alpha 0.38 / 0.64 / 0.86 by floor, cut by the lantern's light radius
+checklist	F7	pass	index.html:580	衝刺閃避（衝刺開頭即無敵）	fox, hedgehog and squirrel AI follow, fight and revive downed heroes (index.html:638); labelled AI in the HUD (evidence/play.png)
+checklist	F8	pass	index.html:866	背包拼圖：5×4 格，道具有形狀可旋轉，相鄰加成（至少 8 種道具）	run coins banked on death or win, campfire upgrades (index.html:857) saved to localStorage (index.html:412)
+checklist	F9	unlisted	-	4 種敵人，各自攻擊不同（近戰蘑菇、衝撞甲蟲、遠程吐刺蟲、召喚蠟燭靈）＋頭目	
+checklist	F10	unlisted	-	每層一樣微暗：燈籠光圈與紅眼睛保留，用地板顏色分層 *(you said)*	
+checklist	F11	unlisted	-	三位 AI 夥伴跟隨作戰、扶起倒地隊友 (thin stand-in)	
+checklist	F12	unlisted	-	死亡保留胡蘿蔔幣，營火小型永久升級（存在瀏覽器）	
+checklist	F13	unlisted	-	清房後卡片式選獎勵：左邊 3 張道具卡，右邊是目前的背包，點卡直接拖進去	
+checklist	F14	unlisted	-	詛咒寶箱（博弈）：清房後有時出現，打開會跑出紅框精英敵人，打贏得到稀有道具卡（彗星錘頭、蛾后王冠、四葉草）和一堆胡蘿蔔幣；不賭就直接走	
+checklist	F15	unlisted	-	AI 夥伴開關：標題畫面按 T、營火選單按 4；關掉後只有兔兔，倒下就結束	
+checklist	S1	pass	index.html:220	背包拼圖式 build · in the slice	the backpack build changes the swing: burn, frost, shockwave, dash damage, range, speed
+checklist	S2	pass	index.html:1014	每層一樣亮的地城 · in the slice	darker per floor, red eyes and warnings drawn over the darkness (index.html:942, index.html:964)
+checklist	S3	pass	index.html:580	詛咒寶箱（博弈元素） · in the slice	stand-in: three AI companions in the four seats, wired to combat and revives
+checklist	S4	unlisted	-	把 AI 關掉的選項 · in the slice	
+checklist	S5	unlisted	-	四人合作 · thin stand-in *(guessed)*	
+checklist	M1	pass	index.html:1317	0–10 秒：兔子在塔底營火旁點亮燈籠，三位夥伴跟上，地上提示 WASD／空白鍵。10–30 秒：第一間房兩隻慢吞吞的蘑菇蟲；大錘一擊有分量（敵人壓扁、火花、震動、擊退），牠們攻擊前地面閃紅，學會衝刺閃避。30–50 秒：清房，金幣飛進身上，跳出獎勵卡片（左邊選卡、右邊是背包），其中一張是 L 形「火石」；把它拖到大錘旁，格子亮起「相鄰：攻擊附帶燃燒」。50–60 秒：下一間房一錘下去敵人著火延燒，核心樂趣第一次兌現。	camp start with WASD/space tip (index.html:420); room 1 is two mushrooms with the red-warning tip (index.html:381); first clear drops the L-shaped firestone (index.html:771), the backpack opens with the drag-it-beside-the-hammer hint; burning spreads between foes (index.html:655)
+checklist	C1	pass	config.js:104	約 1 分半（第 1 層第 2～3 間房）出現會衝撞的甲蟲與遠程吐刺的敵人，不閃就掉一大截血；血量少、回血稀少。兔子倒下後夥伴有 3 秒能扶起，否則這輪結束。之後每層敵人更多、更快，第 3 層頂端頭目。 *(provisional)*	beetle and spitter arrive in rooms 2-3 of floor 1; 3 hearts, heals only from carrots; 3 s revive window (index.html:460); floors scale hp and speed; boss on top
 browser	HeadlessChrome/158.0.0.0
 scene	play	0	title
 scene	play	1	play
 digits	log	bold 18px "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", sans-serif	tabular	0
 digits	log	bold 22px "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", sans-serif	tabular	0
 digits	log	bold 16px "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", sans-serif	tabular	0
-digits	log	bold 48px "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", sans-serif	tabular	0
-digits	log	bold 20px "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", sans-serif	tabular	0
-measure	step-time	play	0.015	1.100	414
-lane	play	stop	6.9	144
+measure	step-time	play	0.015	0.600	192
+lane	play	stop	3.2	82
 uncaught	play	0
-text	play	canvas	56,75,69,93	34.5	13.28	inside	0
-text	play	canvas	549,20,730,42	34.5	17.31	inside	第 1 層 · 房間 1 / 4
-text	play	canvas	1101,20,1159,36	28.5	16.78	inside	狐狸 AI
-text	play	canvas	1101,50,1159,67	28.5	17.67	inside	刺蝟 AI
-text	play	canvas	1101,80,1159,96	28.5	17.34	inside	松鼠 AI
-text	play	canvas	449,681,824,700	31.5	17.23	inside	地面閃紅 = 要被打了，按空白鍵衝刺閃開！
+text	play	canvas	56,75,69,93	34.5	13.09	inside	0
+text	play	canvas	589,20,692,41	34.5	16.75	inside	營火 · 塔底
+text	play	canvas	1101,20,1159,36	28.5	17.03	inside	狐狸 AI
+text	play	canvas	1101,50,1159,67	28.5	17.03	inside	刺蝟 AI
+text	play	canvas	1101,80,1159,96	28.5	17.09	inside	松鼠 AI
+text	play	canvas	623,294,658,310	28.5	12.12	inside	營火
+text	play	canvas	571,320,709,335	24.0	12.12	inside	存下的胡蘿蔔幣：0
+text	play	canvas	559,-80,714,-64	28.5	-	outside	往上走進門：闖塔！
+text	play	canvas	421,681,858,700	31.5	16.47	inside	WASD 移動 · 空白鍵衝刺 · 走進上方的門開始闖塔
 screen	play	drawn
 shot	play	prototypes/lantern-hop/evidence/play.png
-responds	changed	4
+responds	changed	64
