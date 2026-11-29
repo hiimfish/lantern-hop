@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="提燈兔">
 <meta name="theme-color" content="#0b0814">
 <!-- The build this page is: "dev" here; tools/deploy-lantern-hop.sh stamps it and version.json in dist/, and update-check.js compares them. -->
-<meta name="build" content="20261129-153037">
+<meta name="build" content="20261129-153640">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="icon" href="assets/icon-192.png">
 <title>提燈兔 Lantern Hop</title>
@@ -270,8 +270,6 @@ const SRC = {
   i_comet: ['....kkk.', '...kvvk.', '..kvVvk.', '.kvVyk..', 'kvVyk...', 'kVyk....', 'kyk.....', 'kk......'],
   i_crown: ['k..kk..k', 'kykyykyk', 'kyyyyyyk', 'kyRyyRyk', 'kyyyyyyk', 'kkkkkkkk', '........', '........'],
   i_clover: ['..kk.kk.', '.kggkggk', '.kgggggk', '..kgGgk.', '.kgggggk', '.kggkggk', '..kk.kk.', '....k...'],
-  chest: ['.kkkkkkkkkk.', 'kVvvvvvvvvVk', 'kvVVVVVVVVvk', 'kkkkkyykkkkk', 'kVvvvkykvvVk', 'kvvvvkkvvvvk', 'kvvvvvvvvvvk', 'kVvvvvvvvvVk', '.kkkkkkkkkk.'],
-  mimic: ['.kkkkkkkkkk.', 'kddddddddddk', 'kdbrbbbbrbdk', 'kkkkkkkkkkkk', 'kcucucucucuk', 'kuuuuuuuuuuk', 'kucucucucuck', 'kkkkkkkkkkkk', 'kdbbbbbbbbdk', '.kkkkkkkkkk.'],
   statue: ['...kkkk...', '..ky..yk..', '...kssk...', '..kssssk..', '..kssssk..', '...kssk...', '..kssssk..', '.ksSssSsk.', '.kssssssk.', 'kssSssSssk', 'kssssssssk', 'kSssssssSk', 'kkkkkkkkkk', 'kSSSSSSSSk', 'kkkkkkkkkk'],
   altar: ['..y........y..', '..Y........Y..', '.kck......kck.', 'kkkkkkkkkkkkkk', 'kssssssssssssk', 'kSSSSSSSSSSSSk', '.kSsk....kSsk.', '.kSsk....kSsk.', '.kSsk....kSsk.', 'kkkkkkkkkkkkkk'],
   i_key: ['.kkk....', 'kyYyk...', 'kY.Yk...', 'kyYykkkk', '.kkkyyyk', '....kykk', '....kk..', '........'],
@@ -292,10 +290,56 @@ function makeSprite(rows) {
   }
   return { img, white, red, w, h, eyes };
 }
-SRC.box = SRC.chest.map(r => r.replace(/V/g, 'd').replace(/v/g, 'b'));  // a plain chest (a mimic wears it too)
-SRC.gold = SRC.chest.map(r => r.replace(/V/g, 'Y').replace(/v/g, 'y')); // the treasure past the queen
 const SPR = {};
 for (const k in SRC) SPR[k] = makeSprite(SRC[k]);
+// Chests: painted, not typed: planked wood, riveted iron, a metal lock, lit from the upper left. 24 x 20 pixels.
+const CHEST_LOOK = {
+  box:   { wood: ['#2e1b10', '#573620', '#734a2b', '#93653c'], iron: ['#23252d', '#555a68', '#aab2c0'], lock: ['#7a561a', '#d4a23a', '#ffe9a0'], glow: '120,210,255' },
+  chest: { wood: ['#150c1e', '#2f1d3c', '#442a55', '#5e3a72'], iron: ['#0e0c12', '#34303e', '#77708a'], lock: ['#5a1420', '#b02a40', '#ff8090'], glow: '255,60,90' },
+  gold:  { wood: ['#5a3a0c', '#96691c', '#c4932e', '#e8c056'], iron: ['#4a4e5c', '#a8b0c0', '#f4f8ff'], lock: ['#1c4a7a', '#3a8ad0', '#bfe6ff'], glow: '255,225,140' },
+};
+function paintSprite(W2, H2, paint) {
+  const mk = () => { const c = document.createElement('canvas'); c.width = W2; c.height = H2; return c; };
+  const img = mk(), g = img.getContext('2d'), eyes = [];
+  paint((col, x, y, ww = 1, hh = 1) => { g.fillStyle = col; g.fillRect(x, y, ww, hh); }, eyes);
+  const tint = col => { const c = mk(), t = c.getContext('2d'); t.drawImage(img, 0, 0); t.globalCompositeOperation = 'source-in'; t.fillStyle = col; t.fillRect(0, 0, W2, H2); return c; };
+  return { img, white: tint('#ffffff'), red: tint('#ff3048'), w: W2, h: H2, eyes };
+}
+function chestLid(R, L, y) { // the arched lid, 9 rows from y
+  const O = '#0f0a0c';
+  R(O, 4, y, 16, 1); R(O, 2, y + 1, 20, 1); R(O, 1, y + 2, 22, 7);
+  R(L.wood[3], 4, y + 1, 16, 1); R(L.wood[3], 2, y + 2, 20, 1); R(L.wood[2], 2, y + 3, 20, 3); R(L.wood[1], 2, y + 6, 20, 2);
+  for (const [x, yy] of [[7, 3], [8, 3], [14, 4], [15, 4], [16, 4], [9, 7], [12, 2]]) R(L.wood[1], x, y + yy, 1, 1); // grain
+  R(L.wood[0], 2, y + 5, 20, 1); // the seam between two planks
+  for (const x of [4, 18]) { R(O, x - 1, y + 2, 4, 7); R(L.iron[1], x, y + 1, 2, 8); R(L.iron[0], x + 1, y + 2, 1, 7); R(L.iron[2], x, y + 3, 1, 1); R(L.iron[2], x, y + 6, 1, 1); }
+  R(L.iron[1], 2, y + 8, 20, 1); R(L.iron[2], 8, y + 8, 3, 1);
+}
+function chestBase(R, L, y) { // the box under the lid, 10 rows from y
+  const O = '#0f0a0c';
+  R(O, 1, y, 22, 9); R(L.iron[1], 2, y, 20, 1);
+  R(L.wood[2], 2, y + 1, 20, 3); R(L.wood[1], 2, y + 4, 20, 3); R(L.wood[0], 2, y + 4, 20, 1);
+  for (const [x, yy] of [[8, 2], [9, 2], [15, 3], [7, 6], [16, 5], [17, 5]]) R(L.wood[0], x, y + yy, 1, 1);
+  R(L.wood[3], 7, y + 1, 4, 1);
+  R(L.iron[0], 2, y + 7, 20, 2); R(L.iron[1], 2, y + 7, 20, 1);
+  for (const x of [4, 18]) { R(O, x - 1, y, 4, 9); R(L.iron[1], x, y, 2, 8); R(L.iron[0], x + 1, y, 1, 8); R(L.iron[2], x, y + 2, 1, 1); R(L.iron[2], x, y + 5, 1, 1); }
+  R(O, 1, y + 9, 4, 1); R(O, 19, y + 9, 4, 1); R(L.iron[0], 2, y + 9, 2, 1); R(L.iron[0], 20, y + 9, 2, 1); // iron feet
+}
+for (const key in CHEST_LOOK) {
+  const L = CHEST_LOOK[key];
+  SPR[key] = paintSprite(24, 20, R => {
+    chestBase(R, L, 10); chestLid(R, L, 0); R('#0f0a0c', 2, 9, 20, 1);
+    R('#0f0a0c', 9, 7, 6, 7); R(L.lock[1], 10, 8, 4, 5); R(L.lock[2], 10, 8, 4, 1); R(L.lock[2], 10, 9, 1, 2); R(L.lock[0], 10, 12, 4, 1); R('#0f0a0c', 11, 10, 2, 2); // lock plate and keyhole
+    if (key === 'gold') for (const [x, c] of [[7, '#e8434a'], [16, '#6ee08a']]) { R('#0f0a0c', x - 1, 3, 3, 4); R(c, x, 4, 1, 2); }
+  });
+}
+SPR.mimic = paintSprite(24, 26, (R, eyes) => { // the lid thrown open: a maw full of teeth
+  const L = CHEST_LOOK.box;
+  chestBase(R, L, 16); chestLid(R, L, 0);
+  R('#0f0a0c', 2, 9, 20, 7); R('#3a0a16', 4, 10, 16, 5);
+  for (let x = 3; x < 21; x += 3) { R('#efe6d2', x, 9, 2, 2); R('#efe6d2', x, 11, 1, 1); R('#efe6d2', x + 1, 14, 2, 2); R('#efe6d2', x + 1, 13, 1, 1); }
+  R('#a8324a', 9, 13, 7, 3); R('#d0546a', 10, 13, 4, 1); R('#a8324a', 11, 16, 4, 3); // tongue
+  for (const x of [8, 14]) { R('#ff3048', x, 6, 2, 1); eyes.push([x, 6], [x + 1, 6]); }
+});
 
 // ---- The world canvas (pixels) and the darkness layer -----------------------------------
 const wc = document.createElement('canvas'); wc.width = VW; wc.height = VH;
@@ -704,7 +748,7 @@ function makeHero(kind) {
   return { kind, x: 0, y: 0, r: 5, hp, maxHp: hp, face: 1, aim: -Math.PI / 2, dash: 0, dashCd: 0, inv: 0, flash: 0,
     swing: null, swingCount: 0, downed: false, downT: 0, revT: 0, atkCd: 1, roll: 0, moving: false, kx: 0, ky: 0, walkT: 0 };
 }
-const FOE_R = { mush: 6, beetle: 7, spit: 5, candle: 5, wisp: 3, boss: 12, mimic: 7 };
+const FOE_R = { mush: 6, beetle: 7, spit: 5, candle: 5, wisp: 3, boss: 12, mimic: 9 };
 function makeFoe(kind, x, y) {
   const sc = 1 + tune.floorHpScale * Math.max(0, state.floor - 1);
   const base = { mush: tune.mushHp, beetle: tune.beetleHp, spit: tune.spitHp, candle: tune.candleHp, wisp: tune.wispHp, boss: tune.bossHp, mimic: tune.mimicHp }[kind];
@@ -1621,6 +1665,24 @@ function drawStairs(st, locked, up) { // steps cut into the north wall: up into 
     w.fillRect(sx + 3 + ins, yy, 26 - ins * 2, 3);
   }
 }
+const chestSpr = c => c.kind === 'cursed' ? 'chest' : c.kind === 'final' ? 'gold' : 'box'; // a mimic wears the plain one
+function drawChest(c) { shadow(c.x, c.y, 24); sprAt(SPR[chestSpr(c)], c.x, c.y, false, false); }
+function drawChestMagic(c) { // light leaking from under the lid and motes drifting up; a mimic's light is the wrong way round: its motes fall
+  const sx = Math.round(c.x - state.cam.x), sy = Math.round(c.y - state.cam.y), col = CHEST_LOOK[chestSpr(c)].glow;
+  const beat = 0.5 + 0.5 * Math.sin(state.t * 2.2 + c.x);
+  w.globalCompositeOperation = 'lighter';
+  const g = w.createRadialGradient(sx, sy - 10, 0, sx, sy - 10, 20);
+  g.addColorStop(0, `rgba(${col},${0.05 + 0.08 * beat})`); g.addColorStop(1, `rgba(${col},0)`);
+  w.fillStyle = g; w.fillRect(sx - 20, sy - 30, 40, 40);
+  w.fillStyle = `rgba(${col},${0.45 + 0.4 * beat})`; w.fillRect(sx - 8, sy - 11, 4, 1); w.fillRect(sx + 4, sy - 11, 4, 1);
+  for (let i = 0; i < 6; i++) {
+    const ph = (state.t * 0.3 + i / 6 + hash(i, 7) * 0.3) % 1, rise = c.kind === 'mimic' ? 1 - ph : ph;
+    const x = sx - 11 + Math.round(hash(i, 3) * 22 + Math.sin(state.t * 1.6 + i * 2) * 2), y = sy - 12 - Math.round(rise * 22);
+    w.fillStyle = `rgba(${col},${Math.sin(ph * Math.PI) * 0.9})`; w.fillRect(x, y, 1, 1);
+    if (i % 3 === 0) w.fillRect(x, y - 1, 1, 3);
+  }
+  w.globalCompositeOperation = 'source-over';
+}
 function drawPillar(pl) {
   const sx = Math.round(pl.x - state.cam.x), sy = Math.round(pl.y - state.cam.y), c = PILLAR_COL[pl.col];
   shadow(pl.x, pl.y, 14);
@@ -1722,16 +1784,13 @@ function drawWorld() {
   for (const cl of world.cells) {
     if (cl.stair) drawStairs(cl.stair, cl.locked, true);
     if (cl.down) drawStairs(cl.down, false, false);
-    if (cl.chest && !cl.chest.open) {
-      const c = cl.chest, b = c.kind === 'mimic' ? 0 : Math.floor(state.t * 3) % 2; // a mimic holds too still
-      shadow(c.x, c.y, 14); sprAt(c.kind === 'cursed' ? SPR.chest : c.kind === 'final' ? SPR.gold : SPR.box, c.x, c.y - b, false, false);
-    }
   }
   room.peds.forEach(drawPed);
   for (const c of state.coins) { const s = SPR.coin; w.drawImage(s.img, Math.round(c.x - cam.x - 3), Math.round(c.y - cam.y - 6)); }
   const all = [...state.heroes.map(h => ({ y: h.y, d: () => drawHero(h) })), ...state.foes.filter(f => !f.dead).map(f => ({ y: f.y, d: () => drawFoe(f) })),
     ...world.cells.flatMap(c => (c.pillars || []).filter(pl => !pl.gone).map(pl => ({ y: pl.y, d: () => drawPillar(pl) }))),
     ...world.cells.flatMap(c => (c.sleepers || []).map(z => ({ y: z.y, d: () => drawSleeper(z) }))),
+    ...world.cells.filter(c => c.chest && !c.chest.open).map(c => ({ y: c.chest.y, d: () => drawChest(c.chest) })),
     ...world.cells.filter(c => c.kind === 'start' || c.kind === 'treasure').map(c => ({ y: c.oy + STATUE[1], d: () => drawStatue(c.ox + STATUE[0], c.oy + STATUE[1]) }))];
   all.sort((a, b) => a.y - b.y).forEach(o => o.d());
   for (const s of state.shots) {
@@ -1743,6 +1802,7 @@ function drawWorld() {
   for (const p of state.parts) { w.fillStyle = p.col; w.globalAlpha = Math.max(0, Math.min(1, p.life / p.max * 1.5)); w.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), p.size, p.size); }
   w.globalAlpha = 1;
   drawDark();
+  for (const cl of world.cells) if (cl.chest && !cl.chest.open) drawChestMagic(cl.chest);
   for (const f of state.foes) { drawTelegraph(f); drawEyes(f); }
   // Revive rings over the fallen.
   for (const h of state.heroes) if (h.downed && (h.kind !== 'bunny' || h.downT > 0)) {
@@ -1794,8 +1854,8 @@ function drawHud() {
   });
   if (room.chest && !room.chest.open && !state.packOpen && !room.locked) {
     const c = room.chest, cursed = c.kind === 'cursed', fin = c.kind === 'final', name = cursed ? '詛咒寶箱' : fin ? '塔頂的寶箱' : '寶箱';
-    const [cx, cy] = worldToScreen(c.x, c.y - 12);
-    const near = Math.hypot(P.x - c.x, P.y - c.y) < 22;
+    const [cx, cy] = worldToScreen(c.x, c.y - 24);
+    const near = Math.hypot(P.x - c.x, P.y - c.y) < 28;
     text(near ? K('E', '互動') + '：打開' + name : name, cx, cy - 26, 18, near ? (cursed ? '#ff8090' : '#ffd76b') : (cursed ? '#e8c8f0' : '#e8d8c0'));
     if (near) text(cursed ? '會跑出精英敵人 · 打贏才拿得到稀有道具 · 不想賭就直接走' : fin ? '通關的獎勵' : '會跑出怪物 · 清完門才會開', cx, cy - 2, 15, '#fff8e6');
   }
@@ -2132,7 +2192,7 @@ const scenes = {
         if (state.rewardDelay <= 0 && state.coins.length === 0) { openReward(); events.push({ type: 'reward', cards: state.reward.cards.slice() }); return; }
       }
       if (pressed('KeyE') && !P.downed) {
-        if (room.chest && !room.chest.open && !room.locked && !state.rewardCards && Math.hypot(P.x - room.chest.x, P.y - room.chest.y) < 22) openChest();
+        if (room.chest && !room.chest.open && !room.locked && !state.rewardCards && Math.hypot(P.x - room.chest.x, P.y - room.chest.y) < 28) openChest();
         else if (room.kind === 'camp' && Math.hypot(P.x - 11 * TS, P.y - 7 * TS) < 30) state.campMenu = true;
         else if (room.kind === 'camp' && !state.offered && Math.hypot(P.x - ALTAR[0], P.y - ALTAR[1]) < 28) state.altarMenu = true;
         else if (room.kind === 'treasure' && state.finalOpen && !state.rewardCards && Math.hypot(P.x - room.ox - STATUE[0], P.y - room.oy - STATUE[1]) < 36 && !state.winT) {
@@ -2231,7 +2291,7 @@ function drawTouch() {
     ctx.strokeStyle = 'rgba(255,248,230,0.18)'; ctx.beginPath(); ctx.arc(sx, 560, STICK_R, 0, Math.PI * 2); ctx.stroke();
     text('拖曳移動', sx, 560, 18, 'rgba(255,248,230,0.5)');
   }
-  const near = (room.chest && !room.chest.open && !room.locked && Math.hypot(P.x - room.chest.x, P.y - room.chest.y) < 22) || (room.kind === 'camp' && Math.hypot(P.x - 11 * TS, P.y - 7 * TS) < 30)
+  const near = (room.chest && !room.chest.open && !room.locked && Math.hypot(P.x - room.chest.x, P.y - room.chest.y) < 28) || (room.kind === 'camp' && Math.hypot(P.x - 11 * TS, P.y - 7 * TS) < 30)
     || (room.kind === 'camp' && !state.offered && Math.hypot(P.x - ALTAR[0], P.y - ALTAR[1]) < 28) || (room.kind === 'treasure' && state.finalOpen && Math.hypot(P.x - room.ox - STATUE[0], P.y - room.oy - STATUE[1]) < 36);
   if (touchAim) { // aiming by hand: the finger's knob on the button (no line on the field)
     const dx = touchAim.x - touchAim.x0, dy = touchAim.y - touchAim.y0, d = Math.hypot(dx, dy);
