@@ -1,1 +1,0 @@
-Nearest game: Sephiria; this one differs in: the backpack has one hub, the hammer, and every item works only by touching it, changing how the swing plays (fire spreads between foes, a shockwave every third swing, a dash that wounds) instead of raising stats; a lantern whose light shrinks floor by floor; three AI companions who revive the bunny; its own animals, names and UI.

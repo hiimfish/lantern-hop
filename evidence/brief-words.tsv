@@ -1,8 +1,0 @@
-像素畫風	320x180 pixel world scaled 4x with smoothing off; every figure is a hand-placed pixel sprite	evidence/play.png
-俯視角	top-down camera following the bunny through each room	evidence/play.png
-可愛小動物	round cream bunny with pink ears, fox, hedgehog and squirrel companions drawn as pixel sprites	evidence/figures.png
-越來越暗的地城	darkness layer: camp 0.30, floor 1 0.38, floor 2 0.64, floor 3 0.86; floor palettes go from warm stone to blue-black	evidence/play.png
-溫馨療癒	warm campfire, lantern glow and cream/pink/orange palette on the heroes	evidence/play.png
-硬派	three hearts, scarce healing, red-warned attacks that take half to a full heart, death ends the run	evidence/play.png
-Sephiria	genre and direction only: a backpack grid build in a cute hard roguelite; its own animals, names, items and UI	evidence/nearest-game.txt
-大武器	the bunny swings a hammer longer than itself, with windup, hitstop and knockback	evidence/figures.png
