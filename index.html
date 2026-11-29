@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="提燈兔">
 <meta name="theme-color" content="#0b0814">
 <!-- The build this page is: "dev" here; tools/deploy-lantern-hop.sh stamps it and version.json in dist/, and update-check.js compares them. -->
-<meta name="build" content="20261129-175034">
+<meta name="build" content="20261129-181818">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="icon" href="assets/icon-192.png">
 <title>提燈兔 Lantern Hop</title>
@@ -331,40 +331,39 @@ for (const key in CHEST_LOOK) {
 }
 // The hero: a person drawn as layers stacked in order, so clothes can be swapped later (a paper doll).
 // Each layer is 16 x 22; '.' lets the layer below show. Letters take their colour from the look.
-const DOLL_W = 22, DOLL_H = 38, DOLL_HAND = 13; // about three heads tall; the hands hang 13 px above the feet
-// The heroine, after references/lantern-hop-heroine-mage.jpg: silver hair, blue eyes, a white robe trimmed in gold with blue gems,
-// gold pauldrons, wide sleeves lined in blue, gold heels. Seen from the front, drawn as a left half and mirrored; the right half
-// is a tone darker (lit from the upper left). Four tones a material, glints on gold and gems; the outline takes a dark shade of
-// what it borders.
-const DOLL = {
-  body: ['', '', '', '', '', '', '.......sssssssS.......', '.......eeesseee.......', '.......ioissioi.......', '.......iiissiii.......', '.......qssssssq.......', '.......sssSSssS.......', '........ssllss........', '.........kssk.........', '.........SssS.........', '', '', '', '', '', '', '', '', '', '', '...ksS..........SSk...', '', '.......ss....sS.......', '.......ss....sS.......', '.......ss....sS.......', '.......ss....sS.......', '.......Ss....sS.......', '......kss....sSk......', '......kSsk..ksSk......', '......kssk..ksSk......', '', '', '.....k...k..k...k.....'],
-  pants: [],
-  shoes: [],
-  shirt: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '....ygg.wwbBrr.GGg....', '....gggGwwbBrrdGGG....', '....dGGkwwbBrrkddd....', '....WwrkwwBBrrkRrw....', '....WwrkwgnnGrkRrw....', '....WwrkwwgGrrkRrw....', '....WwrkwwgGrrkRrw....', '....WwrrkwgGrkRRrw....', '....WwrrkwgGrkRRrw....', '....bBBkwwgGrrkBBB....', '......kkwwgGrrkk......', '...kkkwwkggGGkrrkkk...', '..kwwrk..gwrG..kRrrk..', '..kwwrk..gwrG..kRrrk..', '..kwwrk..gwrG..kRrrk..', '..kwrRk..gwrG..kRRrk..', '..kgGGk..ggGG..kddGk..', '.........k..k.........', '', '', '......kgyk..kgGk......', '.....kGggk..kGGdk.....', '......kkk....kkk......'],
-  hair: ['........kkkkkk........', '......kkahhHHhkk......', '.....kaahhhHHHhhk.....', '....kaahhhhHHHHhhk....', '...kahhhhhhHHHHHHhk...', '...khhhhhHhHXHHHHHk...', '..khhhk........kHHHk..', '..khhhk........kHHHk..', '..khhhk........kHHHk..', '..khhhk........kHHHk..', '..khhhk........kHHHk..', '..khhhk........kHHHk..', '..khhhhk......kHHHHk..', '..khhhhhk....kHHHHHk..', '.khhhhhhk....kHHHHHHk.', '.khk...k......k...kHk.', '.khk..............kHk.', '.khk..............kHk.', '.khk..............kHk.', '.khk..............kHk.', '.khk..............kHk.', '.khk..............kHk.', '.kHk..............kXk.', '.kHk..............kXk.', '.kHk..............kXk.', '..k................k..'],
+const DOLL_W = 24, DOLL_H = 40, DOLL_HAND = 13; // two and a half heads tall, so the face has room; the hands hang 13 px above the feet
+// A paper doll, after references/lantern-hop-heroine-mage.jpg. Every part is drawn as its LEFT half and mirrored, so the head
+// always sits square on the shoulders; the mirrored half takes a tone darker (light from the upper left). Parts stack in
+// DOLL_ORDER; swapping an outfit swaps its top, bottom and shoes and nothing else. The outline takes a dark shade of what it borders.
+const DOLL_BODY = ['', '', '', '......kkkkkk', '....kkssssss', '...kssssssss', '...kssssssss', '..ksssssssss', '..ksssssssss', '..kssseeeess', '..kssssI*Iss', '..kssssiiiss', '..kssssoooss', '..ksqqssssss', '...ksssssssm', '....kkssssss', '......kkkkss', '.....kksssss', '...kssssssss', '...kssksssss', '...kssksssss', '...kssksssss', '...kssksssss', '...kssksssss', '...kssksssss', '...kssksssss', '...kssksssss', '...kSSksssss', '....kkkksssk', '......ksssk.', '......ksssk.', '......ksssk.', '......ksssk.', '......ksssk.', '......ksssk.', '......ksssk.', '......ksssk.', '......ksssk.', '......ksssk.', '......kkkkk.'];
+const HAIRS = { long: { front: ['.......kkkkk', '.....kkaaahh', '....kaaahhhh', '...kaahhhhhh', '..kahhhhhhhh', '..khhhhhhhhh', '..khhhhhhhhh', '.khhhhhhhhhh', '.khhhkhhhkhh', 'khk.........', 'khk.........', 'khk.........', 'khk.........', 'khk.........', 'khk.........', 'khk.........', 'khk.........', 'khk.........', 'khk.........', 'khk.........', 'khk.........', 'khk.........', 'khk.........', '.k..........'], back: ['', '', '', '', '', '', '', '', '', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', '.kkk........'] } };
+const OUTFITS = {
+  mage: { name: '法師長袍', top: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '...kyygkwwwb', '..kygggGkwwb', '..kdGGGkwwwB', '..kWwwrkwwgb', '..kWwwrkwwgb', '..kWwwrkwwgc', '..kWwwrkwwgn', '.kWwwwrkwwgg', '.kWwwwrkwwgw', '.kbbBBBkwwgw', '......kwwrgw', '..kWwrk...gw', '..kWwrk...gw', '..kWwrk...gw', '..kWwrk...gw', '..kWwrk...gw', '..kWwrk...gw', '..kwrRk...gw', '..kggGk...gg', '..kkkkk...kk'], bottom: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '......kxxxk.', '......kxxxk.'], shoes: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '......kyggk.', '......kgggk.', '......kkkkk.'],
+    pal: { W: '#ffffff', w: '#eef0f5', r: '#cdd2de', R: '#9ea4b8', y: '#fff2a8', g: '#e4bc4c', G: '#aa822c', d: '#6a4a1a',
+      b: '#3a5ad8', B: '#22348a', c: '#a8ecff', n: '#2a7ae0', x: '#2a2630' } },
+  adventurer: { name: '冒險者', top: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '.....kkvvvdd', '...kvvvvvvvd', '...kvvkvvvvv', '...kvvkvvvvv', '...kvvkvvvvv', '...kkkkvvvvv', '......ktttty', '......kvvvvv', '......kvvvvv', '......kvvvvv', '......kvvvvv', '......kvvVVV', '......kkkkkk'], bottom: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '......kpppk.', '......kpppk.', '......kpppk.', '......kpppk.', '......kpppk.', '......kpppk.', '......kpppk.', '......kpppk.'], shoes: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '......kfffk.', '......kfffk.', '......kfffk.', '......kfffkk', '......kkkkkk'],
+    pal: { v: '#5a8a58', V: '#3a5e40', d: '#eee4cc', t: '#6a4428', T: '#44281a', y: '#e8c860', p: '#5a4a44', P: '#3a302c', f: '#7a5238', F: '#4a3020' } },
 };
-const DOLL_WALK = { // the step: legs apart
-  body: { 32: '......ssk....kSS......', 33: '.....kSsk....kSSk.....', 34: '.....kssk....kSSk.....', 37: '....k...k....k...k....' },
-  shirt: { 32: '.....k..........k.....', 35: '.....kgyk....kgGk.....', 36: '....kGggk....kGGdk....', 37: '.....kkk......kkk.....' },
-};
-const DOLL_ORDER = ['body', 'pants', 'shoes', 'shirt', 'hair'];
-const LOOK = { skin: ['#fbe4d4', '#e8bea8', '#c8927e'], eye: '#1e1a2e', iris: ['#2f78d8', '#8ad4ff'], blush: '#f4b4aa', lips: '#e09a96',
-  hair: ['#ffffff', '#dfe3ec', '#aeb4c6', '#7c8298'], robe: ['#ffffff', '#eef0f5', '#cdd2de', '#9ea4b8'], lining: ['#3a5ad8', '#22348a'],
-  gold: ['#fff2a8', '#e4bc4c', '#aa822c', '#6a4a1a'], gem: ['#a8ecff', '#2a7ae0'], under: '#2a2630' };
-function shade(hex, k) { // toward a deep plum, k = how much of the colour stays
-  const n = parseInt(hex.slice(1), 16), mix = (c, t) => Math.round(c * k + t * (1 - k));
-  return `rgb(${mix(n >> 16, 0x16)},${mix((n >> 8) & 255, 0x0c)},${mix(n & 255, 0x16)})`;
+const DOLL_DARK = { a: 'h', h: 'H', H: 'X', W: 'w', w: 'r', r: 'R', y: 'g', g: 'G', G: 'd', b: 'B', c: 'n', v: 'V', t: 'T', p: 'P', f: 'F', d: 'd' };
+const LOOK = { skin: ['#fde6d6', '#ecc2ac'], lash: '#2a1e34', iris: ['#1f4fa8', '#2f7ae0', '#8ad4ff'], blush: '#f6aaa2', mouth: '#d07a78',
+  hair: ['#ffffff', '#dfe3ec', '#aeb4c6', '#7c8298'], hairStyle: 'long', outfit: 'mage' };
+function mirrorHalf(rows, edge) { // left half + the right half, a tone darker
+  return rows.map(r => {
+    if (!r) return '';
+    let right = '';
+    for (let i = r.length - 1, x = r.length; i >= 0; i--, x++) { const ch = r[i]; right += ch === 's' && x >= edge ? 'S' : (DOLL_DARK[ch] || ch); }
+    return r + right;
+  });
 }
+const stepRows = (rows, from) => rows.map((r, y) => r && y >= from ? r.slice(1) + '.' : r); // the step: each leg one pixel out
 function paintDoll(look, walk) {
-  const col = { s: look.skin[0], S: look.skin[1], z: look.skin[2], e: look.eye, i: look.iris[0], o: look.iris[1], q: look.blush, l: look.lips,
-    a: look.hair[0], h: look.hair[1], H: look.hair[2], X: look.hair[3], W: look.robe[0], w: look.robe[1], r: look.robe[2], R: look.robe[3],
-    b: look.lining[0], B: look.lining[1], y: look.gold[0], g: look.gold[1], G: look.gold[2], d: look.gold[3], c: look.gem[0], n: look.gem[1], x: look.under };
+  const fit = OUTFITS[look.outfit], hair = HAIRS[look.hairStyle];
+  const parts = [hair.back, DOLL_BODY, fit.bottom, fit.shoes, fit.top, hair.front].map(p => mirrorHalf(walk ? stepRows(p, 28) : p, 20));
+  const col = Object.assign({ s: look.skin[0], S: look.skin[1], e: look.lash, I: look.iris[0], i: look.iris[1], o: look.iris[2], '*': '#ffffff',
+    q: look.blush, m: look.mouth, a: look.hair[0], h: look.hair[1], H: look.hair[2], X: look.hair[3] }, fit.pal);
   const grid = [];
   for (let y = 0; y < DOLL_H; y++) grid.push(new Array(DOLL_W).fill('.'));
-  for (const layer of DOLL_ORDER) DOLL[layer].forEach((row0, y) => {
-    const row = (walk && DOLL_WALK[layer] && DOLL_WALK[layer][y]) || row0;
-    for (let x = 0; x < row.length; x++) if (row[x] !== '.') grid[y][x] = row[x];
-  });
+  for (const p of parts) p.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== '.') grid[y][x] = row[x]; });
   const at = (x, y) => (grid[y] && grid[y][x]) || '.';
   return paintSprite(DOLL_W, DOLL_H, R => {
     for (let y = 0; y < DOLL_H; y++) for (let x = 0; x < DOLL_W; x++) {
@@ -372,11 +371,14 @@ function paintDoll(look, walk) {
       if (ch === '.') continue;
       if (ch !== 'k') { R(col[ch], x, y); continue; }
       const near = [at(x, y - 1), at(x - 1, y), at(x + 1, y), at(x, y + 1)];
-      const fill = near.find(n => n !== '.' && n !== 'k' && !'eioqlcny'.includes(n)); // not the eyes or lips
-      const edge = near.includes('.'); // the silhouette is darker than the lines inside
-      R(fill ? shade(col[fill], edge ? 0.3 : 0.45) : '#21161f', x, y);
+      const fill = near.find(n => n !== '.' && n !== 'k' && !'eIio*qmcny'.includes(n)); // not the eyes, mouth or gems
+      R(fill ? shade(col[fill], near.includes('.') ? 0.3 : 0.45) : '#21161f', x, y);
     }
   });
+}
+function shade(hex, k) { // toward a deep plum, k = how much of the colour stays
+  const n = parseInt(hex.slice(1), 16), mix = (c, t) => Math.round(c * k + t * (1 - k));
+  return `rgb(${mix(n >> 16, 0x16)},${mix((n >> 8) & 255, 0x0c)},${mix(n & 255, 0x16)})`;
 }
 const STAFF = ['..kck..', '.kcnnk.', 'kgknkgk', 'kgcnkgk', '.kgngk.', '..kgk..', '..kyk..', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kgGk.', '...k...'];
 SPR.staff = paintSprite(7, STAFF.length, R => { const c = { k: '#1e1a26', c: '#c8f4ff', n: '#2a7ae0', g: '#e4bc4c', G: '#aa822c', y: '#fff2a8', p: '#d4d8e0', P: '#8a8e9c' };
