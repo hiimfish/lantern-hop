@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="提燈兔">
 <meta name="theme-color" content="#0b0814">
 <!-- The build this page is: "dev" here; tools/deploy-lantern-hop.sh stamps it and version.json in dist/, and update-check.js compares them. -->
-<meta name="build" content="20261129-172724">
+<meta name="build" content="20261129-175034">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="icon" href="assets/icon-192.png">
 <title>提燈兔 Lantern Hop</title>
@@ -331,34 +331,34 @@ for (const key in CHEST_LOOK) {
 }
 // The hero: a person drawn as layers stacked in order, so clothes can be swapped later (a paper doll).
 // Each layer is 16 x 22; '.' lets the layer below show. Letters take their colour from the look.
-const DOLL_W = 20, DOLL_H = 34, DOLL_HAND = 15; // about three heads tall; the hands hang 15 px above the feet
-// Seen from the front, so the head sits square on the shoulders. Drawn as a left half and mirrored; the right half is a tone darker
-// (lit from the upper left). The outline takes a dark shade of what it borders.
-// The heroine: long auburn hair, a linen blouse under a laced leather bodice, leggings, leather boots.
+const DOLL_W = 22, DOLL_H = 38, DOLL_HAND = 13; // about three heads tall; the hands hang 13 px above the feet
+// The heroine, after references/lantern-hop-heroine-mage.jpg: silver hair, blue eyes, a white robe trimmed in gold with blue gems,
+// gold pauldrons, wide sleeves lined in blue, gold heels. Seen from the front, drawn as a left half and mirrored; the right half
+// is a tone darker (lit from the upper left). Four tones a material, glints on gold and gems; the outline takes a dark shade of
+// what it borders.
 const DOLL = {
-  body: ['', '', '', '', '......sssssssS......', '......seesseeS......', '......siesseiS......', '......qssssssq......', '......sssSSssS......', '.......SsllsS.......', '........kssk........', '.........ss.........', '.........ss.........', '', '', '', '', '', '', '....ksS......SSk....', '....kk........kk....', '', '', '......k......k......', '', '', '', '', '', '', '', '', '', '.....k...kk...k.....'],
-  pants: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '......kppkkPPk......', '......kppkkPPk......', '......kppkkPPk......', '......kppkkPPk......', '......kppkkPPk......', '......kppkkPPk......'],
-  shoes: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '......kwfkkFfk......', '......kffkkFFk......', '.....kfffkkFFFk.....', '......kkk..kkk......'],
-  shirt: ['', '', '', '', '', '', '', '', '', '', '', '', '.....uuun..Nnnn.....', '.....unkvcCckNn.....', '.....unkvcCckNn.....', '.....unkvcCckNn.....', '.....unkvcCckNn.....', '.....unkbyyBkNn.....', '.....unkvcCckNn.....', '.......kvcCck.......', '......kvvcCcck......', '......kvvcCcck......', '......kvccCCck......', '.......kkkkkk.......'],
-  hair: ['......kkkkkkkk......', '....kkjjjjhhhhkk....', '...kjjjhhhhhhhhhk...', '..kjhhhhhhhhhhhhhk..', '..khhk........khhk..', '..khhk........khhk..', '..khhk........khhk..', '..khhk........khhk..', '..khhk........khhk..', '..khhhk......khhhk..', '..khhhhk....khhhhk..', '..khhhhhk..khhhhhk..', '.kHhk..........khHk.', '.kHhk..........khHk.', '.kHhk..........khHk.', '.kHhk..........khHk.', '.kHhk..........khHk.', '..kHk..........kHk..', '..kHk..........kHk..', '...k............k...'],
+  body: ['', '', '', '', '', '', '.......sssssssS.......', '.......eeesseee.......', '.......ioissioi.......', '.......iiissiii.......', '.......qssssssq.......', '.......sssSSssS.......', '........ssllss........', '.........kssk.........', '.........SssS.........', '', '', '', '', '', '', '', '', '', '', '...ksS..........SSk...', '', '.......ss....sS.......', '.......ss....sS.......', '.......ss....sS.......', '.......ss....sS.......', '.......Ss....sS.......', '......kss....sSk......', '......kSsk..ksSk......', '......kssk..ksSk......', '', '', '.....k...k..k...k.....'],
+  pants: [],
+  shoes: [],
+  shirt: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '....ygg.wwbBrr.GGg....', '....gggGwwbBrrdGGG....', '....dGGkwwbBrrkddd....', '....WwrkwwBBrrkRrw....', '....WwrkwgnnGrkRrw....', '....WwrkwwgGrrkRrw....', '....WwrkwwgGrrkRrw....', '....WwrrkwgGrkRRrw....', '....WwrrkwgGrkRRrw....', '....bBBkwwgGrrkBBB....', '......kkwwgGrrkk......', '...kkkwwkggGGkrrkkk...', '..kwwrk..gwrG..kRrrk..', '..kwwrk..gwrG..kRrrk..', '..kwwrk..gwrG..kRrrk..', '..kwrRk..gwrG..kRRrk..', '..kgGGk..ggGG..kddGk..', '.........k..k.........', '', '', '......kgyk..kgGk......', '.....kGggk..kGGdk.....', '......kkk....kkk......'],
+  hair: ['........kkkkkk........', '......kkahhHHhkk......', '.....kaahhhHHHhhk.....', '....kaahhhhHHHHhhk....', '...kahhhhhhHHHHHHhk...', '...khhhhhHhHXHHHHHk...', '..khhhk........kHHHk..', '..khhhk........kHHHk..', '..khhhk........kHHHk..', '..khhhk........kHHHk..', '..khhhk........kHHHk..', '..khhhk........kHHHk..', '..khhhhk......kHHHHk..', '..khhhhhk....kHHHHHk..', '.khhhhhhk....kHHHHHHk.', '.khk...k......k...kHk.', '.khk..............kHk.', '.khk..............kHk.', '.khk..............kHk.', '.khk..............kHk.', '.khk..............kHk.', '.khk..............kHk.', '.kHk..............kXk.', '.kHk..............kXk.', '.kHk..............kXk.', '..k................k..'],
 };
 const DOLL_WALK = { // the step: legs apart
-  body: { 23: '....................', 33: '....k...k..k...k....' },
-  pants: { 23: '......k......k......', 24: '.....kppk..kPPk.....', 25: '.....kppk..kPPk.....', 26: '.....kppk..kPPk.....', 27: '.....kppk..kPPk.....', 28: '.....kppk..kPPk.....', 29: '.....kppk..kPPk.....' },
-  shoes: { 30: '.....kwfk..kFfk.....', 31: '.....kffk..kFFk.....', 32: '....kfffk..kFFFk....', 33: '.....kkk....kkk.....' },
+  body: { 32: '......ssk....kSS......', 33: '.....kSsk....kSSk.....', 34: '.....kssk....kSSk.....', 37: '....k...k....k...k....' },
+  shirt: { 32: '.....k..........k.....', 35: '.....kgyk....kgGk.....', 36: '....kGggk....kGGdk....', 37: '.....kkk......kkk.....' },
 };
 const DOLL_ORDER = ['body', 'pants', 'shoes', 'shirt', 'hair'];
-const LOOK = { skin: ['#f0cfb4', '#cfa088'], eye: '#2a1a20', iris: '#4a7a5e', blush: '#e8a8a0', lips: '#d89a92', hair: ['#c0703e', '#8a4426', '#5a2a18'],
-  linen: ['#f2ece0', '#d4cab8', '#a49a88'], leather: ['#4f7050', '#34503a', '#203424'], belt: ['#5a3a24', '#3a2416'], buckle: '#d0b060',
-  pants: ['#4a3a3a', '#2e2424'], shoes: ['#7a5238', '#4a3020', '#2e1c12'] };
+const LOOK = { skin: ['#fbe4d4', '#e8bea8', '#c8927e'], eye: '#1e1a2e', iris: ['#2f78d8', '#8ad4ff'], blush: '#f4b4aa', lips: '#e09a96',
+  hair: ['#ffffff', '#dfe3ec', '#aeb4c6', '#7c8298'], robe: ['#ffffff', '#eef0f5', '#cdd2de', '#9ea4b8'], lining: ['#3a5ad8', '#22348a'],
+  gold: ['#fff2a8', '#e4bc4c', '#aa822c', '#6a4a1a'], gem: ['#a8ecff', '#2a7ae0'], under: '#2a2630' };
 function shade(hex, k) { // toward a deep plum, k = how much of the colour stays
   const n = parseInt(hex.slice(1), 16), mix = (c, t) => Math.round(c * k + t * (1 - k));
   return `rgb(${mix(n >> 16, 0x16)},${mix((n >> 8) & 255, 0x0c)},${mix(n & 255, 0x16)})`;
 }
 function paintDoll(look, walk) {
-  const col = { s: look.skin[0], S: look.skin[1], e: look.eye, i: look.iris, q: look.blush, l: look.lips, j: look.hair[0], h: look.hair[1], H: look.hair[2],
-    u: look.linen[0], n: look.linen[1], N: look.linen[2], v: look.leather[0], c: look.leather[1], C: look.leather[2],
-    b: look.belt[0], B: look.belt[1], y: look.buckle, p: look.pants[0], P: look.pants[1], w: look.shoes[0], f: look.shoes[1], F: look.shoes[2] };
+  const col = { s: look.skin[0], S: look.skin[1], z: look.skin[2], e: look.eye, i: look.iris[0], o: look.iris[1], q: look.blush, l: look.lips,
+    a: look.hair[0], h: look.hair[1], H: look.hair[2], X: look.hair[3], W: look.robe[0], w: look.robe[1], r: look.robe[2], R: look.robe[3],
+    b: look.lining[0], B: look.lining[1], y: look.gold[0], g: look.gold[1], G: look.gold[2], d: look.gold[3], c: look.gem[0], n: look.gem[1], x: look.under };
   const grid = [];
   for (let y = 0; y < DOLL_H; y++) grid.push(new Array(DOLL_W).fill('.'));
   for (const layer of DOLL_ORDER) DOLL[layer].forEach((row0, y) => {
@@ -372,12 +372,16 @@ function paintDoll(look, walk) {
       if (ch === '.') continue;
       if (ch !== 'k') { R(col[ch], x, y); continue; }
       const near = [at(x, y - 1), at(x - 1, y), at(x + 1, y), at(x, y + 1)];
-      const fill = near.find(n => n !== '.' && n !== 'k' && !'eiql'.includes(n)); // not the eyes or lips
+      const fill = near.find(n => n !== '.' && n !== 'k' && !'eioqlcny'.includes(n)); // not the eyes or lips
       const edge = near.includes('.'); // the silhouette is darker than the lines inside
       R(fill ? shade(col[fill], edge ? 0.3 : 0.45) : '#21161f', x, y);
     }
   });
 }
+const STAFF = ['..kck..', '.kcnnk.', 'kgknkgk', 'kgcnkgk', '.kgngk.', '..kgk..', '..kyk..', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kgGk.', '...k...'];
+SPR.staff = paintSprite(7, STAFF.length, R => { const c = { k: '#1e1a26', c: '#c8f4ff', n: '#2a7ae0', g: '#e4bc4c', G: '#aa822c', y: '#fff2a8', p: '#d4d8e0', P: '#8a8e9c' };
+  STAFF.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== '.') R(c[row[x]], x, y); }); });
+const HELD_Y = -21; // the staff is held a third of the way up
 SPR.bunny = paintDoll(LOOK, false); SPR.bunnyWalk = paintDoll(LOOK, true); // 'bunny' stays the hero's id in the code
 SPR.mimic = paintSprite(18, 19, (R, eyes) => { // the lid thrown open: a maw full of teeth
   const L = CHEST_LOOK.box;
@@ -1748,7 +1752,7 @@ function drawHammer(p) {
   const s = p.swing;
   // Flung out: the hammer leaves the paws and reaches further ahead for a moment.
   const out = s && s.kind === 'fling' && s.t >= s.wu ? Math.round(8 * Math.max(0, 1 - (s.t - s.wu - s.ac) / s.rc)) : 0;
-  w.save(); w.translate(cx + Math.round(Math.cos(a) * out), cy + Math.round(Math.sin(a) * out)); w.rotate(a + Math.PI / 2); w.drawImage(SPR.hammer.img, -3, -13); w.restore();
+  w.save(); w.translate(cx + Math.round(Math.cos(a) * out), cy + Math.round(Math.sin(a) * out)); w.rotate(a + Math.PI / 2); w.drawImage(SPR.staff.img, -3, HELD_Y); w.restore();
   if (s && s.kind === 'fling' && s.t >= s.wu && s.t < s.wu + s.ac + 0.08) { // a long streak straight ahead
     const k = Math.min(1, (s.t - s.wu) / s.ac), len = S.range * tune.combo3Reach * k;
     w.save(); w.translate(cx, cy + 1); w.rotate(s.aim);
@@ -2319,7 +2323,7 @@ const scenes = {
       w.fillStyle = '#3c3e60'; w.fillRect(0, 95, VW, 85);
       const heroes = [['bunny', '兔兔（玩家）'], ['fox', '狐狸 AI'], ['hedgehog', '刺蝟 AI'], ['squirrel', '松鼠 AI']];
       const foes = [['mush', '蘑菇蟲'], ['beetle', '衝撞甲蟲'], ['spit', '吐刺蟲'], ['candle', '蠟燭靈'], ['wisp', '鬼火'], ['mimic', '寶箱怪'], ['boss', '暗燭蛾后']];
-      heroes.forEach(([k], i) => { const x = 50 + i * 72; shadow(x, 60, 10); sprAt(SPR[k], x, 60, false, false); if (k === 'bunny') { sprAt(SPR.lantern, x - 6, 56, false, false); w.save(); w.translate(x + 3, 54); w.rotate(0.75); w.drawImage(SPR.hammer.img, -3, -13); w.restore(); } });
+      heroes.forEach(([k], i) => { const x = 50 + i * 72; shadow(x, 60, 10); sprAt(SPR[k], x, 60, false, false); if (k === 'bunny') { sprAt(SPR.lantern, x - 6, 56, false, false); w.save(); w.translate(x + 3, 54); w.rotate(0.75); w.drawImage(SPR.staff.img, -3, HELD_Y); w.restore(); } });
       foes.forEach(([k], i) => { const x = 24 + i * 45; shadow(x, 150, 10); sprAt(SPR[k], x, 150, false, false); });
       blitWorld();
       heroes.forEach(([, n], i) => text(n, (50 + i * 72) * SC, 72 * SC, 18, '#fff8e6'));
@@ -2352,7 +2356,7 @@ const scenes = {
       w.fillStyle = g; w.fillRect(cx - 70, cy - 78, 140, 140);
       drawCampfire(cx, cy);
       shadow(cx - 26, cy + 2, 10); sprAt(SPR.bunny, cx - 26, cy + 2, false, false); sprAt(SPR.lantern, cx - 32, cy - 2, false, false);
-      w.save(); w.translate(cx - 23, cy - 4); w.rotate(0.75); w.drawImage(SPR.hammer.img, -3, -13); w.restore();
+      w.save(); w.translate(cx - 23, cy - 4); w.rotate(0.75); w.drawImage(SPR.staff.img, -3, HELD_Y); w.restore();
       if (state.save.ai) { // the companions sit by the fire only when they come along
         shadow(cx + 26, cy + 2, 10); sprAt(SPR.fox, cx + 26, cy + 2, true, false);
         shadow(cx - 12, cy + 20, 10); sprAt(SPR.hedgehog, cx - 12, cy + 20, false, false);
