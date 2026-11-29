@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="提燈兔">
 <meta name="theme-color" content="#0b0814">
 <!-- The build this page is: "dev" here; tools/deploy-lantern-hop.sh stamps it and version.json in dist/, and update-check.js compares them. -->
-<meta name="build" content="20261129-154030">
+<meta name="build" content="20261129-154828">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="icon" href="assets/icon-192.png">
 <title>提燈兔 Lantern Hop</title>
@@ -46,7 +46,7 @@ const W = 1280, H = 720;        // logical size; the pixel world is VW x VH scal
 const PIXEL = false;            // the world canvas is pixel-scaled itself; text stays sharp
 const FONT = '"Microsoft JhengHei","PingFang TC","Noto Sans TC","Noto Sans CJK TC",sans-serif';
 const TITLE = '提燈兔 Lantern Hop';
-const CONTROLS = ['WASD／方向鍵：移動 · 沒有怪物時按住 Shift 奔跑', '滑鼠瞄準 · 左鍵或 J：揮錘（連按三段連擊）', '右鍵或 K 按住：蓄力重砸 · 空白鍵：衝刺',
+const CONTROLS = ['WASD／方向鍵：移動 · 沒有怪物時按住 Shift 奔跑', '滑鼠瞄準 · 左鍵或 J：揮錘（連按三段連擊）', '右鍵或 K 按住：詠唱法術，放開施放（被打會中斷） · 空白鍵：衝刺',
   'Tab 或 I：背包（遊戲暫停）· 拖曳擺放 · R 旋轉', 'E：開寶箱 · 獻供品 · 營火升級 · P：暫停 · M：靜音 · 標題 G：God 模式'];
 const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // a check may inject one
 const CHEAP = params.get('render') === 'cheap'; // a headless shot or check: 3D draws cheap; players never see it
@@ -125,7 +125,7 @@ const touchRole = new Map(), touchHeld = new Set();
 let touchAim = null; // a finger dragged off the attack or heavy button: { id, x0, y0, x, y }; past touchAimDead it aims by hand
 const BTN = {
   // kept up off the bottom edge, clear of a phone's home bar
-  atk: { x: 1140, y: 560, r: 78, label: '攻擊' }, heavy: { x: 980, y: 615, r: 56, label: '重擊' },
+  atk: { x: 1140, y: 560, r: 78, label: '攻擊' }, heavy: { x: 980, y: 615, r: 56, label: '法術' },
   dash: { x: 1185, y: 400, r: 56, label: '衝刺' }, use: { x: 1005, y: 475, r: 44, label: '互動' },
   pack: { x: 1060, y: 320, r: 40, label: '背包' }, pause: { x: 1215, y: 265, r: 32, label: '暫停' },
 };
@@ -258,14 +258,14 @@ const SRC = {
   coin: ['.kkkk.', 'kyYYyk', 'kYooYk', 'kYooYk', 'kyYYyk', '.kkkk.'],
   heart: ['.kk.kk.', 'krrkrrk', 'krrrrrk', '.krrrk.', '..krk..', '...k...'],
   heartE: ['.kk.kk.', 'kxxkxxk', 'kxxxxxk', '.kxxxk.', '..kxk..', '...k...'],
-  i_fire: ['...y....', '..yYy...', '..kYYk..', '.kRrrRk.', 'kRrrrrRk', 'kRrRrrRk', '.kRRRRk.', '..kkkk..'],
+  i_fire: ['.kkkkkk.', 'kSSrrSSk', 'kSrryrSk', 'kSryyrSk', 'krryyrrk', 'kSrrrrSk', 'kSSSSSSk', '.kkkkkk.'],
   i_anvil: ['........', 'kkkkkkk.', 'kSSSSSSk', '.kSSSSk.', '..kSSk..', '.kSSSSk.', 'kkkkkkkk', '........'],
   i_feather: ['......kk', '.....kck', '....kcck', '...kcck.', '..kcck..', '.kcck...', '.kk.....', 'k.......'],
-  i_frost: ['...kk...', '..knnk..', '.knNnnk.', 'knnNnnnk', '.knnNnk.', '..knnk..', '...kk...', '........'],
+  i_frost: ['.kkkkkk.', 'kSSnnSSk', 'kSnSnSnk', 'kSSnnnSk', 'kSnnnSSk', 'knSnSnSk', 'kSSnnSSk', '.kkkkkk.'],
   i_magnet: ['.kkkkkk.', 'krrkkssk', 'krk..ksk', 'krk..ksk', 'krk..ksk', 'kSk..kSk', 'kkk..kkk', '........'],
   i_carrot: ['....gGg.', '....kgk.', '...kook.', '..kooOk.', '..koOk..', '.kOok...', '.kok....', 'kk......'],
   i_handle: ['......kk', '.....kbk', '....kbk.', '...kbk..', '..kbk...', '.kdk....', 'kdk.....', 'kk......'],
-  i_bell: ['...kk...', '..kyyk..', '.kyYyyk.', '.kyYyyk.', 'kyyyyyyk', 'kkkkkkkk', '...kk...', '........'],
+  i_bell: ['.kkkkkk.', 'kSSSyySk', 'kSSyySSk', 'kSyyyySk', 'kSSSyySk', 'kSSyySSk', 'kSyySSSk', '.kkkkkk.'],
   i_thorn: ['k.k..k.k', '.kdkkdk.', 'kddddddk', 'kdGddGdk', 'kddddddk', '.kddddk.', 'k.kkkk.k', '........'],
   i_comet: ['....kkk.', '...kvvk.', '..kvVvk.', '.kvVyk..', 'kvVyk...', 'kVyk....', 'kyk.....', 'kk......'],
   i_crown: ['k..kk..k', 'kykyykyk', 'kyyyyyyk', 'kyRyyRyk', 'kyyyyyyk', 'kkkkkkkk', '........', '........'],
@@ -273,6 +273,8 @@ const SRC = {
   statue: ['...kkkk...', '..ky..yk..', '...kssk...', '..kssssk..', '..kssssk..', '...kssk...', '..kssssk..', '.ksSssSsk.', '.kssssssk.', 'kssSssSssk', 'kssssssssk', 'kSssssssSk', 'kkkkkkkkkk', 'kSSSSSSSSk', 'kkkkkkkkkk'],
   altar: ['..y........y..', '..Y........Y..', '.kck......kck.', 'kkkkkkkkkkkkkk', 'kssssssssssssk', 'kSSSSSSSSSSSSk', '.kSsk....kSsk.', '.kSsk....kSsk.', '.kSsk....kSsk.', 'kkkkkkkkkkkkkk'],
   i_key: ['.kkk....', 'kyYyk...', 'kY.Yk...', 'kyYykkkk', '.kkkyyyk', '....kykk', '....kk..', '........'],
+  i_mana: ['...kk...', '..kncnk.', '.knnnNk.', '.kncnNk.', '.knnnNk.', '..knNk..', '.kSSSSk.', '.kkkkkk.'],
+  i_lens: ['..kkkk..', '.knccnk.', 'kncnnnnk', 'kcnnnnnk', 'knnnnnnk', '.knnnnk.', '..kkkkk.', '.....kbk'],
   i_oil: ['...kk...', '..kSSk..', '..kyyk..', '.kyYyyk.', 'kyyYyyyk', 'kyyyyyyk', '.kkkkkk.', '........'],
 };
 function makeSprite(rows) {
@@ -362,22 +364,24 @@ function hash(x, y) { // deterministic noise for drawing only (never gameplay)
 
 // ---- Items: the backpack's pieces --------------------------------------------------------
 const ITEMS = {
-  hammer: { name: '大錘', color: '#8f98ab', shape: [[0, 0], [0, 1], [0, 2]], desc: '你的武器。道具要碰到它才會生效。' },
-  fire: { name: '火石', color: '#d9583a', shape: [[0, 0], [0, 1], [1, 1]], desc: '碰大錘：攻擊點燃敵人，火會延燒到旁邊' },
-  anvil: { name: '鐵砧', color: '#6c7588', shape: [[0, 0], [1, 0], [0, 1], [1, 1]], desc: '碰大錘：傷害 +2' },
-  feather: { name: '羽毛', color: '#d8d0bc', shape: [[0, 0], [0, 1]], desc: '衝刺冷卻 -30% · 碰大錘：揮得更快' },
-  frost: { name: '冰晶', color: '#5aa6d6', shape: [[0, 0]], desc: '碰大錘：打中的敵人變慢' },
-  magnet: { name: '磁石', color: '#b8434b', shape: [[0, 0], [1, 0]], desc: '金幣從更遠飛來 · 碰大錘：擊退更強' },
-  carrot: { name: '胡蘿蔔', color: '#e0843a', shape: [[0, 0]], desc: '清房回半顆心 · 每碰一根胡蘿蔔再多半顆' },
-  handle: { name: '長柄', color: '#9a6a38', shape: [[0, 0], [1, 0], [2, 0]], desc: '碰大錘：攻擊範圍 +40%' },
-  bell: { name: '雷鈴', color: '#e3b43a', shape: [[0, 0], [1, 0], [2, 0], [1, 1]], desc: '碰大錘：每第 3 下放出震波' },
-  thorn: { name: '刺殼', color: '#6a4a32', shape: [[1, 0], [2, 0], [0, 1], [1, 1]], desc: '最大血量 +1 心 · 碰大錘：衝刺撞傷敵人' },
-  comet: { name: '彗星錘頭', color: '#9a68d8', shape: [[0, 0], [1, 0], [0, 1], [0, 2]], desc: '稀有 · 碰大錘：傷害 +2、範圍 +30%', rare: true },
+  hammer: { name: '大錘', color: '#8f98ab', shape: [[0, 0], [0, 1], [0, 2]], desc: '你的武器兼法杖。符文和魔器要碰到它才會生效。' },
+  fire: { name: '炎之符文', color: '#d9583a', shape: [[0, 0], [0, 1], [1, 1]], desc: '碰大錘：法術變火球 · 攻擊點燃敵人' },
+  frost: { name: '霜之符文', color: '#5aa6d6', shape: [[0, 0]], desc: '碰大錘：法術變寒氣 · 攻擊讓敵人變慢' },
+  bell: { name: '雷之符文', color: '#e3b43a', shape: [[0, 0], [1, 0], [2, 0], [1, 1]], desc: '碰大錘：法術變雷擊 · 每第 3 下落雷' },
+  anvil: { name: '賢者石', color: '#8a5a7a', shape: [[0, 0], [1, 0], [0, 1], [1, 1]], desc: '碰大錘：傷害 +2' },
+  feather: { name: '風羽護符', color: '#d8d0bc', shape: [[0, 0], [0, 1]], desc: '衝刺冷卻 -30% · 碰大錘：揮得更快' },
+  magnet: { name: '引力磁晶', color: '#b8434b', shape: [[0, 0], [1, 0]], desc: '金幣從更遠飛來 · 碰大錘：擊退更強' },
+  carrot: { name: '生命聖杯', color: '#e0843a', shape: [[0, 0]], desc: '清房回半顆心 · 每碰一個聖杯再多半顆' },
+  handle: { name: '秘銀杖柄', color: '#9ab0c4', shape: [[0, 0], [1, 0], [2, 0]], desc: '碰大錘：攻擊和法術範圍變大' },
+  thorn: { name: '荊棘護甲', color: '#6a4a32', shape: [[1, 0], [2, 0], [0, 1], [1, 1]], desc: '最大血量 +1 心 · 碰大錘：衝刺撞傷敵人' },
+  mana: { name: '魔力水晶', color: '#7a68d8', shape: [[0, 0], [0, 1]], desc: '魔力上限和回復增加 · 碰大錘：法術省魔' },
+  lens: { name: '聚焦透鏡', color: '#7ac8c0', shape: [[0, 0]], desc: '碰到的元素符文，法術威力 +40%' },
+  oil: { name: '引火燈油', color: '#e8c55a', shape: [[0, 0], [0, 1]], desc: '燈籠照得更遠 · 碰炎之符文：燃燒傷害加倍' },
+  comet: { name: '隕星碎片', color: '#9a68d8', shape: [[0, 0], [1, 0], [0, 1], [0, 2]], desc: '稀有 · 碰大錘：傷害 +2、範圍 +30%', rare: true },
   crown: { name: '蛾后王冠', color: '#e8c040', shape: [[0, 0], [1, 0]], desc: '稀有 · 碰大錘：擊殺時有機會回半顆心', rare: true },
-  clover: { name: '四葉草', color: '#5cb85c', shape: [[0, 0]], desc: '稀有 · 敵人掉的胡蘿蔔幣加倍', rare: true },
-  oil: { name: '燈油', color: '#e8c55a', shape: [[0, 0], [0, 1]], desc: '燈籠照得更遠 · 碰火石：燃燒傷害加倍' },
+  clover: { name: '幸運古幣', color: '#5cb85c', shape: [[0, 0]], desc: '稀有 · 敵人掉的胡蘿蔔幣加倍', rare: true },
 };
-const POOL = ['fire', 'anvil', 'feather', 'frost', 'magnet', 'carrot', 'handle', 'bell', 'thorn', 'oil'];
+const POOL = ['fire', 'frost', 'bell', 'anvil', 'feather', 'magnet', 'carrot', 'handle', 'thorn', 'mana', 'lens', 'oil'];
 const RARE = ['comet', 'crown', 'clover']; // only from a cursed chest
 const GRID_W = 5, GRID_H = 4;
 const absCells = it => it.cells.map(([x, y]) => [it.gx + x, it.gy + y]);
@@ -398,25 +402,30 @@ function computeStats() {
   const up = state.save, pack = state.pack;
   const s = { dmg: tune.swingDamage + up.dmg, range: tune.swingRange, swingMul: 1, knock: tune.knockback,
     burn: false, burnMul: 1, frost: false, bell: false, thornDash: false, dashMul: 1 - 0.1 * up.dash,
-    pickup: tune.pickupRadius, light: 1, maxHp: tune.playerHp + up.hp, carrotHeal: 0, coinMul: 1, crown: false };
+    pickup: tune.pickupRadius, light: 1, maxHp: tune.playerHp + up.hp, carrotHeal: 0, coinMul: 1, crown: false,
+    els: [], spellMul: { fire: 1, ice: 1, zap: 1, arcane: 1 }, costMul: 1, reach: 1, maxMana: tune.manaMax, manaRegen: tune.manaRegen, zap: false };
+  const RUNE = { fire: 'fire', frost: 'ice', bell: 'zap' };
+  const imbue = el => { if (s.els.includes(el)) s.spellMul[el] *= 1.25; else s.els.push(el); };
   const ham = pack.items.find(i => i.type === 'hammer');
   for (const it of pack.items) {
     if (it.type === 'hammer') continue;
     const onW = !!ham && touches(it, ham);
     it.on = onW;
     switch (it.type) {
-      case 'fire': if (onW) s.burn = true; break;
+      case 'fire': if (onW) { s.burn = true; imbue('fire'); } break;
       case 'anvil': if (onW) s.dmg += tune.anvilDamage; break;
       case 'feather': s.dashMul *= 1 - tune.featherDash; if (onW) s.swingMul *= 1 - tune.featherSwing; it.on = true; break;
-      case 'frost': if (onW) s.frost = true; break;
+      case 'frost': if (onW) { s.frost = true; imbue('ice'); } break;
       case 'magnet': s.pickup += tune.magnetPickup; if (onW) s.knock *= 1 + tune.magnetKnock; it.on = true; break;
       case 'carrot': {
         s.carrotHeal += tune.carrotHeal;
         for (const o of pack.items) if (o !== it && o.type === 'carrot' && touches(it, o)) s.carrotHeal += tune.carrotHeal;
         it.on = true; break;
       }
-      case 'handle': if (onW) s.range *= 1 + tune.handleRange; break;
-      case 'bell': if (onW) s.bell = true; break;
+      case 'handle': if (onW) { s.range *= 1 + tune.handleRange; s.reach *= 1 + tune.staffReach; } break;
+      case 'bell': if (onW) { s.zap = true; imbue('zap'); } break;
+      case 'mana': s.maxMana += tune.crystalMana; s.manaRegen += tune.crystalRegen; if (onW) s.costMul *= 1 - tune.crystalCostCut; it.on = true; break;
+      case 'lens': { it.on = false; for (const o of pack.items) if (RUNE[o.type] && touches(it, o)) { s.spellMul[RUNE[o.type]] *= 1 + tune.lensPower; it.on = true; } break; }
       case 'thorn': s.maxHp += tune.thornHp; if (onW) s.thornDash = true; it.on = true; break;
       case 'comet': if (onW) { s.dmg += tune.cometDamage; s.range *= 1 + tune.cometRange; } break;
       case 'crown': if (onW) s.crown = true; break;
@@ -429,6 +438,7 @@ function computeStats() {
     }
   }
   S = s;
+  const caster = state.heroes && state.heroes[0]; if (caster && caster.mana !== undefined) caster.mana = Math.min(caster.mana, s.maxMana);
   const p = state.heroes && state.heroes[0];
   if (p) {
     if (p.maxHp !== undefined && s.maxHp > p.maxHp) p.hp += s.maxHp - p.maxHp;
@@ -524,7 +534,7 @@ const DOOR_T = { n: [[10, 0], [11, 0]], s: [[10, RH - 1], [11, RH - 1]], w: [[0,
 const PILLAR_T = [[6, 5], [15, 5], [6, 9], [15, 9]];
 const PILLAR_COL = ['#e8434a', '#7cc4ea', '#ffd76b', '#8cc05e'], PILLAR_NAME = ['紅', '藍', '黃', '綠'];
 const ROOM_NAME = { camp: '營火 · 塔底', start: '女神像', fight: '怪物房', empty: '空房間', chest: '寶箱房', key: '寶箱房', mimic: '寶箱房',
-  pillar: '機關柱房', stairs: '樓梯', corridor: '通道', boss: '塔頂 · 王房', treasure: '寶箱房 · 塔頂' };
+  pillar: '機關柱房', shrine: '祈禱台', stairs: '樓梯', corridor: '通道', boss: '塔頂 · 王房', treasure: '寶箱房 · 塔頂' };
 const CAMP = () => ({ id: 0, x: 0, y: 0, ox: 0, oy: 0, kind: 'camp', links: { n: 'up' }, keyLock: {}, cleared: true, foes: [], tpl: 0, chest: null });
 function foeList(f, extra) {
   const pool = f === 1 ? ['mush', 'mush', 'spit', 'beetle'] : ['mush', 'spit', 'beetle', 'candle', 'beetle'];
@@ -578,6 +588,7 @@ function genTry(f, force) {
   for (let k = 0; k < tune.chestRooms && i < others.length; k++) others[i++].kind = 'chest';
   if (i < others.length && rng() < tune.mimicChance) others[i++].kind = 'mimic';
   if (i < others.length && rng() < tune.pillarChance) others[i++].kind = 'pillar';
+  if (i < others.length && rng() < tune.shrineChance) others[i++].kind = 'shrine';
   for (; i < others.length; i++) others[i].kind = rng() < tune.fightChance ? 'fight' : 'empty';
   for (const c of cells) {
     const plain = c.kind === 'fight' || c.kind === 'empty';
@@ -587,6 +598,7 @@ function genTry(f, force) {
     if (c.kind === 'chest' || c.kind === 'key' || c.kind === 'mimic') c.chest = { x: c.ox + 11 * TS, y: c.oy + 7 * TS + 12, kind: c.kind === 'chest' ? 'treasure' : c.kind, open: false };
     if (c.kind === 'stairs') { const t = rng() < 0.5 ? 4 : 16; c.stair = { x: c.ox + (t + 1) * TS, y: c.oy + TS }; } // cut into the north wall, off to a side
     if (c.kind === 'start' && f > 1) { const t = rng() < 0.5 ? 4 : 16; c.down = { x: c.ox + (t + 1) * TS, y: c.oy + TS }; } // the way you came up
+    if (c.kind === 'shrine') { c.seq = shuffled([0, 1, 2]); c.step = 0; c.stones = STONE_T.map(([x, y]) => { const tx = c.x * SXT + x, ty = c.y * SYT + y; return { tx, ty, x: tx * TS + 8, y: ty * TS + 15, lit: false }; }); }
     if (c.kind === 'pillar') { const ans = Math.floor(rng() * 4); c.pillars = PILLAR_T.map(([x, y], k) => { const tx = c.x * SXT + x, ty = c.y * SYT + y; return { tx, ty, x: tx * TS + 8, y: ty * TS + 15, col: k, gone: false, lit: false, right: k === ans }; }); }
   }
   if (f === 3 && !force) { // past the queen: the treasure room, through a doorway that opens when she falls
@@ -628,6 +640,7 @@ function buildWorld(cells, cols, rows, pal) {
     open(c, d, ps); open(o, OPP[d], ps); c.pass[d] = ps; o.pass[OPP[d]] = ps; wd.passes.push(ps);
   }
   for (const c of cells) if (c.pillars) for (const pl of c.pillars) if (!pl.gone) grid[pl.ty * TW + pl.tx] = 2;
+  for (const c of cells) if (c.stones) for (const st of c.stones) grid[st.ty * TW + st.tx] = 2;
   wd.blocks = []; // solid things not on the tile grid: the goddess, 3 tiles across, in the middle of her room
   for (const c of cells) if (c.kind === 'start' || c.kind === 'treasure') wd.blocks.push([c.ox + 11 * TS - 24, c.oy + 7 * TS - 10, c.ox + 11 * TS + 24, c.oy + 7 * TS + 26]);
   for (const ps of wd.passes) {
@@ -672,6 +685,7 @@ function enterCell(cell) {
   if (cell.kind === 'treasure') banner('寶箱房', '打開寶箱，再摸女神像回到營火');
   if (cell.kind === 'pillar' && !cell.solved) state.tip = { text: '四色機關柱：用大錘敲一根，敲對有獎勵，敲錯會跑出怪物', t: 6 };
   if (state.floor === 1 && room.locked && !state.fightTip) { state.fightTip = true; state.tip = { text: '地面閃紅 = 要被打了，按空白鍵衝刺閃開！', t: 7 }; }
+  if (cell.kind === 'shrine' && !cell.solved) state.tip = { text: '祈禱台：看三塊符文石亮起的順序，照順序敲它們', t: 7 };
   events.push({ type: 'room', floor: state.floor, kind: cell.kind });
 }
 function startFloor(f) {
@@ -680,7 +694,8 @@ function startFloor(f) {
   for (const c of state.map.cells) if (!c.cleared && c.foes.length) // asleep in their rooms, away from the doorways
     c.sleepers = pickSpots(c, c.foes, Object.values(c.pass).map(ps => [ps.cx, ps.cy, 5 * TS])).map(([x, y, k]) => ({ kind: k, x, y, flip: rng() < 0.5 }));
   state.runCoins += state.coins.length;
-  state.foes = []; state.shots = []; state.coins = []; state.parts = []; state.rings = []; state.trail = []; state.camF = null;
+  for (const c of state.map.cells) scatterMagic(c);
+  state.foes = []; state.shots = []; state.coins = []; state.parts = []; state.rings = []; state.bolts = []; state.trail = []; state.camF = null;
   const s = state.map.start; room = s;
   if (s.down) placeHeroes(s.down.x, s.down.y + 26); else placeHeroes(s.ox + 11 * TS, s.oy + 10 * TS);
   banner(`第 ${f} 層`, ['找到鑰匙，打開鎖住的門，門後是往上的樓梯', '蠟燭靈出現了：先打召喚的本體', '最後一層：找到王房鑰匙，蛾后在塔頂等你'][f - 1]);
@@ -744,7 +759,7 @@ const ALLY = {
 function makeHero(kind) {
   const hp = kind === 'bunny' ? S.maxHp : tune.allyHp;
   return { kind, x: 0, y: 0, r: 5, hp, maxHp: hp, face: 1, aim: -Math.PI / 2, dash: 0, dashCd: 0, inv: 0, flash: 0,
-    swing: null, swingCount: 0, downed: false, downT: 0, revT: 0, atkCd: 1, roll: 0, moving: false, kx: 0, ky: 0, walkT: 0 };
+    swing: null, swingCount: 0, mana: S.maxMana, charge: 0, downed: false, downT: 0, revT: 0, atkCd: 1, roll: 0, moving: false, kx: 0, ky: 0, walkT: 0 };
 }
 const FOE_R = { mush: 6, beetle: 7, spit: 5, candle: 5, wisp: 3, boss: 12, mimic: 8 };
 function makeFoe(kind, x, y) {
@@ -769,7 +784,7 @@ function reset() {
   // state.gained: what this run gained or learned, the high the ending shows.
   state = { t: 0, score: 0, gained: '', save: loadSave(), floor: 0, runT: 0, runCoins: 0, coinChain: 0,
     pack: { items: [{ type: 'hammer', cells: ITEMS.hammer.shape.map(c => c.slice()), gx: 1, gy: 0 }], tray: [] },
-    heroes: [], foes: [], shots: [], coins: [], parts: [], rings: [], nums: [], cam: { x: 0, y: 0 },
+    heroes: [], foes: [], bolts: [], shots: [], coins: [], parts: [], rings: [], nums: [], cam: { x: 0, y: 0 },
     hitstop: 0, shake: 0, banner: null, tip: { text: 'WASD 移動 · 先在左邊的祭壇獻上供品（E），上方的門才會打開', t: 99 },
     packOpen: false, held: null, campMenu: false, firstReward: true, firstPack: true, clearT: 0, winT: 0, endT: 0,
     fadeIn: 0.5, banked: false, packHint: '', gainedCoins: 0, reward: null, rewardCards: null, rewardDelay: 0 };
@@ -798,6 +813,7 @@ function hurt(h, dmg) {
   h.hp -= dmg; h.inv = h.kind === 'bunny' ? tune.invuln : 0.5; h.flash = 0.15;
   num(h.x, h.y - 16, dmg, '#ff6070');
   puff(h.x, h.y - 6, '#ff8090', 6, 50);
+  if (h.kind === 'bunny' && h.charge > 0) { h.charge = 0; h.chargeFull = false; h.castBroken = true; num(h.x, h.y - 26, '詠唱中斷', '#d0a8ff'); tone(130, 0.2, 'sawtooth', 0.2, 0.5); }
   if (h.kind === 'bunny') { state.hitstop = Math.max(state.hitstop, tune.hurtHitstop); state.shake = Math.max(state.shake, 3.5); SFX.hurt(); }
   if (h.hp <= 0) {
     h.hp = 0; h.downed = true; h.revT = 0; h.swing = null; h.dash = 0;
@@ -851,15 +867,6 @@ function pickTarget(f) {
   }
   return best;
 }
-function shockwave(p) {
-  state.rings.push({ x: p.x, y: p.y - 4, r: 4, max: tune.bellRadius, t: 0.3 });
-  SFX.bell();
-  for (const f of state.foes) {
-    if (f.dead || f.spawn > 0) continue;
-    const d = Math.hypot(f.x - p.x, f.y - p.y);
-    if (d < tune.bellRadius + f.r) hitFoe(f, tune.bellDamage, Math.atan2(f.y - p.y, f.x - p.x), 90, false);
-  }
-}
 function angDiff(a, b) { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; }
 
 // The bunny: move, aim, dash, swing.
@@ -903,12 +910,20 @@ function updPlayer(p, dt) {
   const wantAtk = mouseDown || down.has('KeyJ') || touchHeld.has('atk');
   const wantHeavy = mouseRight || down.has('KeyK') || touchHeld.has('heavy');
   if (p.comboT > 0) p.comboT -= dt;
-  // Heavy: hold to charge, let go to slam.
-  if (!p.swing && wantHeavy) {
-    p.charge = (p.charge || 0) + dt;
-    if (p.charge >= tune.heavyChargeTime && !p.chargeFull) { p.chargeFull = true; tone(880, 0.1, 'square', 0.15); puff(p.x, p.y - 8, '#ffd76b', 10, 50, 0.3); }
+  // Magic: hold to chant, let go to cast. Mana comes back with time; a hit breaks the chant.
+  if (!(p.charge > 0)) p.mana = Math.min(S.maxMana, p.mana + S.manaRegen * dt);
+  if (!wantHeavy) { p.castBroken = false; p.noMana = false; }
+  if (!p.swing && wantHeavy && !p.castBroken) {
+    if (!(p.charge > 0) && p.mana < spellCost(0.3)) {
+      if (!p.noMana) { num(p.x, p.y - 22, '魔力不足', '#d0a8ff'); tone(160, 0.12, 'square', 0.12); p.noMana = true; }
+    } else { // a thin pool of mana only reaches a weaker spell
+      const most = Math.max(0.3, Math.min(1, (p.mana / (tune.spellCost * S.costMul) - 0.5) * 2));
+      p.charge = Math.min((p.charge || 0) + dt, most * tune.castTime);
+      if (rng() < 0.35) { const a = rng() * Math.PI * 2, c = EL[spellEls()[Math.floor(rng() * spellEls().length)]].col; state.parts.push({ x: p.x + Math.cos(a) * 14, y: p.y - 6 + Math.sin(a) * 9, vx: -Math.cos(a) * 34, vy: -Math.sin(a) * 24, life: 0.35, max: 0.35, col: c, size: 1 }); }
+      if (p.charge >= tune.castTime && !p.chargeFull) { p.chargeFull = true; tone(880, 0.1, 'square', 0.15); puff(p.x, p.y - 8, EL[spellEls()[0]].col, 10, 50, 0.3); }
+    }
   } else if (p.charge > 0 && !wantHeavy) {
-    const k = Math.min(1, p.charge / tune.heavyChargeTime);
+    const k = Math.min(1, p.charge / tune.castTime);
     p.charge = 0; p.chargeFull = false;
     if (k >= 0.3) startSwing(p, 'heavy', k);
   }
@@ -917,7 +932,7 @@ function updPlayer(p, dt) {
     const stage = p.comboT > 0 ? (p.comboStage + 1) % 3 : 0;
     startSwing(p, ['sweep', 'back', 'fling'][stage], stage);
   }
-  const slow = p.charge > 0 ? tune.heavyMoveSlow : p.swing ? tune.attackMoveSpeed : 1; // 1 = no slowdown
+  const slow = (p.charge > 0 ? tune.castMoveSlow : p.swing ? tune.attackMoveSpeed : 1) * (inOil(p) ? tune.oilSlow : 1); // 1 = no slowdown
   // Shift runs, but only with no foes left in the room.
   const run = (down.has('ShiftLeft') || down.has('ShiftRight') || stickFull) && !p.swing && !(p.charge > 0) && state.foes.length === 0;
   if (run && il && rng() < 0.3) state.parts.push({ x: p.x, y: p.y, vx: -ix * 20, vy: -iy * 20, life: 0.3, max: 0.3, col: '#c8b090', size: 1 });
@@ -929,7 +944,7 @@ function updPlayer(p, dt) {
 function startSwing(p, kind, v) {
   const m = S.swingMul;
   const T = { sweep: [tune.swingWindup, tune.swingActive, tune.swingRecover], back: [tune.combo2Windup, tune.combo2Active, tune.combo2Recover],
-    fling: [tune.combo3Windup, tune.combo3Active, tune.combo3Recover], heavy: [0.06, 0.1, tune.heavyRecover] }[kind];
+    fling: [tune.combo3Windup, tune.combo3Active, tune.combo3Recover], heavy: [0.06, 0.1, tune.castRecover] }[kind];
   p.swing = { kind, t: 0, aim: p.aim, id: ++swingId, wu: T[0] * m, ac: T[1], rc: T[2] * m, hit: new Set(), struck: false,
     side: kind === 'back' ? -p.face : p.face, stage: kind === 'heavy' ? -1 : v, power: kind === 'heavy' ? v : 1 };
 }
@@ -941,28 +956,9 @@ function updSwing(p, dt) {
     events.push({ type: 'swing', kind: s.kind });
     if (!fling) moveBody(p, Math.cos(s.aim) * 4, Math.sin(s.aim) * 4); // a small step into the blow
     if (fling) { SFX.swing(); tone(120, 0.2, 'sawtooth', 0.2, 0.5); state.shake = Math.max(state.shake, 2.5); }
-    if (aoe) { // the heavy slam lands: everything in the ring is hit at once
-      const R = tune.heavyRadius * (0.6 + 0.4 * s.power);
-      const cx = p.x + Math.cos(s.aim) * 6, cy = p.y - 4 + Math.sin(s.aim) * 6;
-      state.rings.push({ x: cx, y: cy, r: 4, max: R, t: 0.3, col: '255,248,230' });
-      puff(cx, cy, '#c8b090', 24, 100, 0.45, 2);
-      SFX.slam(); tone(48, 0.35, 'sine', 0.45, 0.5);
-      state.shake = Math.max(state.shake, 3 + 3 * s.power);
-      state.flash = 0.05 + 0.1 * s.power;
-      const mul = 1 + (tune.heavyDamageMul - 1) * s.power;
-      const knock = tune.heavyKnock * S.knock / tune.knockback;
-      let hits = 0;
-      for (const f of state.foes) {
-        if (f.spawn > 0 || f.dead) continue;
-        const dx = f.x - cx, dy = f.y - 4 - cy;
-        if (Math.hypot(dx, dy) > R + f.r) continue;
-        s.hit.add(f); hits++;
-        hitFoe(f, Math.round(S.dmg * mul), Math.atan2(dy, dx), knock, true, true);
-      }
-      if (hits) SFX.hit();
-    } else if (!fling) SFX.swing();
-    if (S.bell && p.swingCount % tune.bellEvery === 0) shockwave(p);
-    hitPillars(p, s);
+    if (aoe) castSpell(p, s.aim, s.power); else if (!fling) SFX.swing();
+    if (S.zap && !aoe && p.swingCount % tune.zapEvery === 0) zapChain(p.x, p.y - 8, s.aim, tune.zapSwingRange, tune.zapSwingDamage, 1, false);
+    hitPillars(p, s); hitStones(p, s);
   }
   if (!aoe && s.t >= s.wu && s.t <= s.wu + s.ac) {
     let hits = 0;
@@ -1097,9 +1093,10 @@ function updFoe(f, dt) {
     if (f.hp <= 0) { kill(f); return; }
   }
   if (f.slow > 0) f.slow -= dt;
-  const sm = (f.slow > 0 ? 1 - tune.frostSlow : 1) * (1 + tune.floorSpeedScale * Math.max(0, state.floor - 1)) * (f.elite ? 1 + tune.eliteSpeed : 1);
+  const sm = (f.slow > 0 ? 1 - tune.frostSlow : 1) * (1 + tune.floorSpeedScale * Math.max(0, state.floor - 1)) * (f.elite ? 1 + tune.eliteSpeed : 1) * (inOil(f) ? tune.oilSlow : 1);
   if (Math.abs(f.kx) + Math.abs(f.ky) > 2) { moveBody(f, f.kx * dt, f.ky * dt); f.kx *= 0.86; f.ky *= 0.86; }
   else { f.kx = 0; f.ky = 0; }
+  if (f.freeze > 0 || f.shock > 0) { f.freeze = Math.max(0, (f.freeze || 0) - dt); f.shock = Math.max(0, (f.shock || 0) - dt); return; }
   const tgt = pickTarget(f);
   if (!tgt) return;
   const dx = tgt.x - f.x, dy = tgt.y - f.y, d = Math.hypot(dx, dy) || 1;
@@ -1244,9 +1241,208 @@ function rollCards() {
   return cards;
 }
 // The colour pillars: strike one with the hammer. The right one gives a reward; a wrong one crumbles and lets foes out.
+// ---- Magic: the runes touching the hammer decide the spell; water, oil and rune traps answer it ----
+const EL = { fire: { name: '炎', col: '#ff8a3a' }, ice: { name: '霜', col: '#8fd8ff' }, zap: { name: '雷', col: '#ffe86a' }, arcane: { name: '秘法', col: '#d0a8ff' } };
+const spellEls = () => S.els.length ? S.els : ['arcane'];
+const spellCost = k => Math.round(tune.spellCost * S.costMul * (0.5 + 0.5 * k));
+const foesNear = (x, y, r) => state.foes.filter(f => !f.dead && f.spawn <= 0 && Math.hypot(f.x - x, f.y - 4 - y) < r + f.r);
+function freeze(f, t) { f.freeze = Math.max(f.freeze || 0, f.kind === 'boss' ? t * 0.3 : t); }
+function shock(f, t) { f.shock = Math.max(f.shock || 0, f.kind === 'boss' ? t * 0.3 : t); }
+const poolsAt = (x, y, r) => (room.pools || []).filter(o => Math.hypot(o.x - x, o.y - y) < r + o.r * 0.8);
+const inPool = (b, o) => ((b.x - o.x) / o.r) ** 2 + ((b.y - o.y) / (o.r * 0.65)) ** 2 < 1;
+const inOil = b => (room.pools || []).some(o => o.type === 'oil' && !o.fx && inPool(b, o));
+function reactPool(o, el) { // water freezes, conducts and puts fire out; oil catches
+  if (o.type === 'water') {
+    if (el === 'ice') { o.fx = 'ice'; o.t = tune.icePoolTime; tone(1200, 0.15, 'triangle', 0.12, 0.6); }
+    else if (el === 'zap') { o.fx = 'zap'; o.t = tune.zapPoolTime; o.tick = 0.15; tone(90, 0.3, 'sawtooth', 0.15, 1.6); }
+    else if (el === 'fire') { o.fx = ''; puff(o.x, o.y - 4, '#e8ecf2', 14, 30, 0.7, 2); }
+  } else if ((el === 'fire' || el === 'zap') && o.fx !== 'fire') { o.fx = 'fire'; o.t = tune.oilBurnTime; o.tick = 0.2; tone(80, 0.4, 'sawtooth', 0.2, 0.7); puff(o.x, o.y - 4, '#ff8a3a', 16, 50, 0.5); }
+}
+function bolt(pts) { state.bolts.push({ pts, t: 0.2 }); }
+function zapChain(x, y, aim, range, dmg, jumps, wide) { // lightning to the foe ahead, leaping on to its neighbours
+  const first = foesNear(x, y, range).filter(f => wide || Math.abs(angDiff(Math.atan2(f.y - 4 - y, f.x - x), aim)) < 0.9)
+    .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+  const pts = [[x, y]], done = new Set(); let f = first, d = dmg;
+  while (f && done.size <= jumps) {
+    done.add(f); pts.push([f.x, f.y - 5]);
+    for (const o of poolsAt(f.x, f.y, 0)) reactPool(o, 'zap');
+    hitFoe(f, Math.max(1, Math.round(d)), Math.atan2(f.y - y, f.x - x), 40, false); shock(f, tune.shockStun); d *= 0.75;
+    const from = f; f = foesNear(from.x, from.y - 4, tune.zapJump).filter(o => !done.has(o))[0];
+  }
+  if (!first) { // nothing to hit: the bolt earths ahead, which still wakes water
+    let ex = x, ey = y;
+    for (let k = 8; k <= range * 0.7; k += 8) { const nx = x + Math.cos(aim) * k, ny = y + Math.sin(aim) * k; if (solidAt(nx, ny + 6)) break; ex = nx; ey = ny; }
+    pts.push([ex, ey + 6]); for (const o of poolsAt(ex, ey + 6, 6)) reactPool(o, 'zap');
+  }
+  bolt(pts); tone(1500, 0.08, 'square', 0.12, 0.3);
+}
+function explode(sh) { // a fireball going off
+  const R = tune.fireRadius * S.reach;
+  state.rings.push({ x: sh.x, y: sh.y, r: 4, max: R, t: 0.3, col: '255,138,58' });
+  puff(sh.x, sh.y, '#ff8a3a', 22, 90, 0.45, 2); puff(sh.x, sh.y, '#ffd76b', 12, 60, 0.35);
+  for (const f of foesNear(sh.x, sh.y, R)) { hitFoe(f, sh.dmg, Math.atan2(f.y - sh.y, f.x - sh.x), 110, false, true); if (!f.dead) f.burn = tune.burnTime; }
+  for (const o of poolsAt(sh.x, sh.y + 4, R)) reactPool(o, 'fire');
+  state.shake = Math.max(state.shake, 3.5); SFX.slam();
+}
+function castSpell(p, aim, k) {
+  const els = spellEls(), power = (0.5 + 0.5 * k) / Math.sqrt(els.length), x = p.x, y = p.y - 6;
+  p.mana = Math.max(0, p.mana - spellCost(k));
+  for (const el of els) {
+    const dmg = Math.max(1, Math.round((tune.spellDamage + state.save.dmg) * power * S.spellMul[el]));
+    if (el === 'fire') {
+      state.shots.push({ x, y, vx: Math.cos(aim) * tune.fireSpeed, vy: Math.sin(aim) * tune.fireSpeed, team: 'hero', kind: 'fireball', dmg, life: tune.fireRange * S.reach / tune.fireSpeed });
+      tone(220, 0.3, 'sawtooth', 0.22, 0.5);
+    } else if (el === 'ice') { // a cone of frost
+      const R = tune.iceRange * S.reach, half = tune.iceArc * Math.PI / 360;
+      const inCone = (ox, oy, pad) => Math.hypot(ox - x, oy - y) < R + pad && (Math.abs(angDiff(Math.atan2(oy - y, ox - x), aim)) < half || Math.hypot(ox - x, oy - y) < pad + 8);
+      for (const f of state.foes) if (!f.dead && f.spawn <= 0 && inCone(f.x, f.y - 4, f.r)) { hitFoe(f, Math.max(1, Math.round(dmg * 0.8)), aim, 40, false, true); freeze(f, tune.freezeTime * (0.5 + 0.5 * k)); }
+      for (const o of room.pools || []) if (inCone(o.x, o.y, o.r * 0.8)) reactPool(o, 'ice');
+      for (let i = 0; i < 40; i++) { const a = aim + (rng() - 0.5) * half * 2, v = R * (1.4 + rng() * 1.6); state.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.35, max: 0.35, col: i % 3 ? '#8fd8ff' : '#ffffff', size: i % 5 ? 1 : 2 }); }
+      tone(900, 0.3, 'triangle', 0.18, 0.4);
+    } else if (el === 'zap') zapChain(x, y, aim, tune.zapRange * S.reach, dmg, tune.zapChain, false);
+    else { // no rune: a ring of raw magic round the bunny
+      const R = tune.spellRadius * S.reach * (0.6 + 0.4 * k);
+      state.rings.push({ x: p.x, y: p.y - 4, r: 4, max: R, t: 0.3, col: '208,168,255' });
+      puff(p.x, p.y - 4, '#d0a8ff', 24, 100, 0.45, 2); SFX.slam();
+      for (const f of foesNear(p.x, p.y - 4, R)) hitFoe(f, dmg, Math.atan2(f.y - p.y, f.x - p.x), tune.spellKnock, false, true);
+    }
+  }
+  state.shake = Math.max(state.shake, 2 + 3 * k); state.flash = 0.04 + 0.08 * k;
+  events.push({ type: 'spell', els: els.slice() });
+}
+function updMagic(dt) {
+  for (const b of state.bolts) b.t -= dt;
+  state.bolts = state.bolts.filter(b => b.t > 0);
+  const P = player(), live = () => state.foes.filter(f => !f.dead && f.spawn <= 0);
+  for (const o of room.pools || []) {
+    const foes = live().filter(f => inPool(f, o)), me = !P.downed && inPool(P, o);
+    if (o.fx) {
+      o.t -= dt; o.tick -= dt;
+      if (o.fx === 'ice') for (const f of foes) freeze(f, 0.3);
+      else if (o.tick <= 0) {
+        o.tick = 0.6;
+        for (const f of foes) { hitFoe(f, o.fx === 'fire' ? tune.oilBurnDamage : tune.zapPoolDamage, -Math.PI / 2, 0, false); if (!f.dead) { if (o.fx === 'fire') f.burn = tune.burnTime; else shock(f, tune.shockStun); } }
+        if (me) hurt(P, tune.poolHurt); // the floor does not care whose spell it was
+      }
+      if (o.t <= 0) { if (o.fx === 'fire') o.gone = true; o.fx = ''; }
+    } else if (o.type === 'water') { for (const f of foes) f.burn = 0; }
+    else if (foes.some(f => f.burn > 0)) reactPool(o, 'fire');
+  }
+  if (room.pools) { for (let i = room.pools.length - 1; i >= 0; i--) if (room.pools[i].gone) room.pools.splice(i, 1); }
+  for (const t of room.traps || []) { // rune traps: a step arms them, a moment later they go off on whoever is there
+    const on = b => Math.hypot(b.x - t.x, b.y - t.y) < tune.trapRadius;
+    if (t.st === 'idle') { if ((!P.downed && on(P)) || live().some(on)) { t.st = 'arm'; t.t = tune.trapDelay; tone(520, 0.2, 'triangle', 0.15, 1.5); } continue; }
+    t.t -= dt;
+    if (t.t > 0) continue;
+    if (t.st === 'cool') { t.st = 'idle'; continue; }
+    if (!P.downed && on(P)) hurt(P, tune.trapDamage);
+    for (const f of live().filter(on)) { hitFoe(f, tune.trapFoeDamage, -Math.PI / 2, 30, false, true); if (!f.dead) { if (t.el === 'fire') f.burn = tune.burnTime; else if (t.el === 'ice') freeze(f, tune.freezeTime); else shock(f, tune.shockStun * 3); } }
+    for (const o of poolsAt(t.x, t.y, tune.trapRadius * 0.6)) reactPool(o, t.el);
+    state.rings.push({ x: t.x, y: t.y, r: 4, max: tune.trapRadius + 6, t: 0.3, col: t.el === 'fire' ? '255,138,58' : t.el === 'ice' ? '143,216,255' : '255,232,106' });
+    puff(t.x, t.y - 4, EL[t.el].col, 20, 70, 0.5, 2); if (t.el === 'zap') bolt([[t.x, t.y - 80], [t.x, t.y]]);
+    state.shake = Math.max(state.shake, 3); SFX.slam();
+    t.st = 'cool'; t.t = tune.trapCool;
+  }
+}
+// Pools and traps are scattered over a floor's rooms, clear of the doorways and whatever stands in the middle.
+function scatterMagic(c) {
+  if (!['fight', 'stairs', 'empty', 'chest', 'key', 'mimic'].includes(c.kind)) return;
+  const avoid = [...Object.values(c.pass).map(ps => [ps.cx, ps.cy, 4 * TS]), [c.ox + 11 * TS, c.oy + 8 * TS, 3.5 * TS]];
+  for (const st of [c.stair, c.down]) if (st) avoid.push([st.x, st.y + 16, 3.5 * TS]);
+  const n = Math.floor(rng() * (tune.poolsMax + 1));
+  c.pools = pickSpots(c, Array(n).fill('p'), avoid).map(([x, y]) => ({ x, y: y - 3, r: tune.poolRadius * (0.8 + rng() * 0.4), type: rng() < 0.5 ? 'water' : 'oil', fx: '', t: 0, tick: 0 }));
+  c.traps = rng() < tune.trapChance ? pickSpots(c, ['t'], avoid).map(([x, y]) => ({ x, y: y - 3, el: ['fire', 'ice', 'zap'][Math.floor(rng() * 3)], st: 'idle', t: 0 })) : [];
+}
+// The shrine: three rune stones light in an order; strike them in that order.
+const STONE_T = [[7, 9], [11, 5], [15, 9]];
+function hitStones(p, s) {
+  if (!room.stones || room.solved) return;
+  const reach = s.kind === 'heavy' ? tune.spellRadius : S.range * (s.kind === 'fling' ? tune.combo3Reach : 1);
+  for (let i = 0; i < room.stones.length; i++) {
+    const st = room.stones[i], dx = st.x - p.x, dy = st.y - 8 - (p.y - 5), d = Math.hypot(dx, dy);
+    if (d > reach + 9 || (s.kind !== 'heavy' && Math.abs(angDiff(Math.atan2(dy, dx), s.aim)) > Math.PI / 2 && d > 14)) continue;
+    strikeStone(i); return;
+  }
+}
+function strikeStone(i) {
+  const st = room.stones[i];
+  if (st.lit) return;
+  state.shake = Math.max(state.shake, 2);
+  if (room.seq[room.step] === i) {
+    st.lit = true; room.step++; tone(440 + room.step * 180, 0.25, 'triangle', 0.25); puff(st.x, st.y - 12, '#8fd8ff', 14, 50, 0.5);
+    if (room.step < room.seq.length) return;
+    room.solved = true; burstCoins(st.x, st.y - 6, tune.pillarCoins);
+    state.rewardCards = rollCards(); state.rewardDelay = tune.rewardDelay;
+    banner('祈禱台回應了你', '順序正確：獎勵出現', 2); SFX.clear(); events.push({ type: 'shrine' });
+  } else {
+    room.step = 0; for (const o of room.stones) o.lit = false;
+    bolt([[st.x, st.y - 80], [st.x, st.y - 12]]); tone(90, 0.4, 'sawtooth', 0.3, 0.5);
+    const P = player(); if (Math.hypot(P.x - st.x, P.y - st.y) < 60) hurt(P, tune.trapDamage);
+    banner('順序錯了', '看石頭亮起的順序，重新來過', 1.6);
+  }
+}
+function drawStone(cl, i) {
+  const st = cl.stones[i], sx = Math.round(st.x - state.cam.x), sy = Math.round(st.y - state.cam.y);
+  const beat = state.t % 3.8, j = Math.floor(beat / 0.8), showing = !cl.solved && j < 3 && cl.seq[j] === i && beat % 0.8 < 0.55;
+  shadow(st.x, st.y, 14);
+  w.fillStyle = '#1b1622'; w.fillRect(sx - 7, sy - 20, 14, 21); w.fillRect(sx - 5, sy - 22, 10, 2);
+  w.fillStyle = '#5a566e'; w.fillRect(sx - 6, sy - 19, 12, 18); w.fillStyle = '#7a768e'; w.fillRect(sx - 6, sy - 19, 3, 18); w.fillRect(sx - 4, sy - 21, 8, 2);
+  w.fillStyle = st.lit || showing ? '#bff0ff' : '#33304a';
+  const g = [[[0, 0, 2, 10], [-3, 2, 8, 2]], [[-3, 0, 8, 2], [-1, 2, 2, 8], [-3, 8, 8, 2]], [[-3, 0, 2, 10], [3, 0, 2, 10], [-1, 4, 4, 2]]][i];
+  for (const [x, y, ww, hh] of g) w.fillRect(sx - 1 + x, sy - 15 + y, ww, hh);
+}
+function drawFloorMagic() { // water, oil and the traps' circles lie on the floor
+  const cam = state.cam;
+  for (const cl of world.cells) {
+    for (const o of cl.pools || []) {
+      const x = o.x - cam.x, y = o.y - cam.y;
+      w.fillStyle = o.fx === 'ice' ? 'rgba(200,236,255,0.85)' : o.type === 'water' ? 'rgba(58,100,150,0.75)' : 'rgba(30,20,8,0.82)';
+      w.beginPath(); w.ellipse(x, y, o.r, o.r * 0.65, 0, 0, Math.PI * 2); w.fill();
+      w.beginPath(); w.ellipse(x + o.r * 0.5, y + o.r * 0.25, o.r * 0.55, o.r * 0.35, 0, 0, Math.PI * 2); w.fill();
+      if (o.fx === 'ice') { w.fillStyle = '#ffffff'; for (let i = 0; i < 6; i++) w.fillRect(Math.round(x - o.r * 0.7 + hash(i, 1) * o.r * 1.4), Math.round(y - o.r * 0.35 + hash(i, 2) * o.r * 0.7), 3, 1); }
+      else { w.fillStyle = o.type === 'water' ? 'rgba(190,225,255,0.7)' : 'rgba(176,134,60,0.6)'; for (let i = 0; i < 3; i++) { const ph = Math.sin(state.t * 1.5 + i * 2 + o.x); w.fillRect(Math.round(x - o.r * 0.5 + i * o.r * 0.4 + ph * 2), Math.round(y - 3 + i * 2), 4, 1); } }
+    }
+    for (const t of cl.traps || []) {
+      const x = t.x - cam.x, y = t.y - cam.y, R = tune.trapRadius, c = EL[t.el].col;
+      w.save(); w.globalAlpha = t.st === 'cool' ? 0.18 : 0.55; w.strokeStyle = c; w.lineWidth = 1;
+      w.beginPath(); w.ellipse(x, y, R, R * 0.7, 0, 0, Math.PI * 2); w.stroke();
+      w.beginPath(); w.ellipse(x, y, R * 0.6, R * 0.42, 0, 0, Math.PI * 2); w.stroke();
+      w.beginPath(); for (let i = 0; i <= 3; i++) { const a = i * Math.PI * 2 / 3 - Math.PI / 2; w[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * R, y + Math.sin(a) * R * 0.7); } w.stroke();
+      w.restore();
+    }
+  }
+}
+function drawGlowMagic() { // what shines through the dark: burning oil, live water, armed traps, lightning
+  const cam = state.cam;
+  for (const cl of world.cells) {
+    for (const o of cl.pools || []) {
+      const x = o.x - cam.x, y = o.y - cam.y;
+      if (o.fx === 'fire') for (let i = 0; i < 14; i++) {
+        const fx = x - o.r * 0.8 + hash(i, 3) * o.r * 1.6, fy = y - o.r * 0.4 + hash(i, 4) * o.r * 0.8, h = 3 + Math.floor((Math.sin(state.t * 11 + i * 1.7) + 1) * 3);
+        w.fillStyle = '#e8532a'; w.fillRect(Math.round(fx) - 1, Math.round(fy - h), 3, h); w.fillStyle = '#ffd76b'; w.fillRect(Math.round(fx), Math.round(fy - h * 0.6), 1, Math.ceil(h * 0.6));
+      }
+      if (o.fx === 'zap') { w.strokeStyle = '#ffe86a'; w.lineWidth = 1; for (let i = 0; i < 4; i++) { const k = Math.floor(state.t * 14) + i * 7; w.beginPath(); let px = x - o.r * 0.8 + hash(k, 1) * o.r * 1.6, py = y - o.r * 0.4 + hash(k, 2) * o.r * 0.8; w.moveTo(px, py); for (let j = 0; j < 3; j++) { px += (hash(k, j + 3) - 0.5) * 14; py += (hash(k, j + 6) - 0.5) * 8; w.lineTo(px, py); } w.stroke(); } }
+    }
+    for (const t of cl.traps || []) if (t.st === 'arm') {
+      const x = t.x - cam.x, y = t.y - cam.y, k = 1 - t.t / tune.trapDelay, R = tune.trapRadius;
+      w.save(); w.globalAlpha = 0.25 + 0.2 * Math.sin(state.t * 30); w.fillStyle = EL[t.el].col; w.beginPath(); w.ellipse(x, y, R * k, R * 0.7 * k, 0, 0, Math.PI * 2); w.fill();
+      w.globalAlpha = 0.9; w.strokeStyle = '#ff6070'; w.lineWidth = 1; w.beginPath(); w.ellipse(x, y, R, R * 0.7, 0, 0, Math.PI * 2); w.stroke(); w.restore();
+    }
+  }
+  for (const b of state.bolts) for (const [wd, col] of [[3, 'rgba(255,232,106,0.5)'], [1, '#ffffff']]) {
+    w.strokeStyle = col; w.lineWidth = wd; w.beginPath();
+    for (let i = 0; i < b.pts.length - 1; i++) {
+      const [ax, ay] = b.pts[i], [bx, by] = b.pts[i + 1];
+      w.moveTo(ax - cam.x, ay - cam.y);
+      for (let j = 1; j < 6; j++) { const q = j / 6, n = Math.floor(state.t * 30) + i * 11 + j; w.lineTo(ax + (bx - ax) * q - cam.x + (hash(n, 1) - 0.5) * 9, ay + (by - ay) * q - cam.y + (hash(n, 2) - 0.5) * 9); }
+      w.lineTo(bx - cam.x, by - cam.y);
+    }
+    w.stroke();
+  }
+}
 function hitPillars(p, s) {
   if (!room.pillars || room.locked || state.cell.solved) return;
-  const reach = s.kind === 'heavy' ? tune.heavyRadius : S.range * (s.kind === 'fling' ? tune.combo3Reach : 1);
+  const reach = s.kind === 'heavy' ? tune.spellRadius : S.range * (s.kind === 'fling' ? tune.combo3Reach : 1);
   for (const pl of room.pillars) {
     if (pl.gone) continue;
     const dx = pl.x - p.x, dy = pl.y - 8 - (p.y - 5), d = Math.hypot(dx, dy);
@@ -1318,7 +1514,7 @@ function openReward() {
   state.reward = { cards: state.rewardCards, done: false, rare: !!state.rewardRare }; state.rewardRare = false;
   state.rewardCards = null; setLayout(true);
   state.packOpen = true; state.held = null;
-  if (state.firstReward) { state.firstReward = false; state.packHint = '點左邊的火石卡，拖到右邊大錘的旁邊，讓它亮起來！'; }
+  if (state.firstReward) { state.firstReward = false; state.packHint = '點左邊的炎之符文卡，拖到右邊大錘的旁邊，讓它亮起來！'; }
   SFX.pick();
 }
 function pickCard(i) {
@@ -1506,8 +1702,8 @@ function drawHammer(p) {
     w.restore();
   }
   if (p.charge > 0) { // the charge fills a ring round the bunny
-    const k = Math.min(1, p.charge / tune.heavyChargeTime);
-    w.strokeStyle = p.chargeFull ? (Math.floor(state.t * 20) % 2 ? '#fff8e6' : '#ffd76b') : 'rgba(255,215,107,0.8)'; w.lineWidth = 1;
+    const k = Math.min(1, p.charge / tune.castTime), els = spellEls();
+    w.strokeStyle = p.chargeFull && Math.floor(state.t * 20) % 2 ? '#fff8e6' : EL[els[Math.floor(state.t * 6) % els.length]].col; w.lineWidth = 1;
     w.beginPath(); w.arc(cx, cy + 3, 11, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); w.stroke();
   }
   if (s && (s.kind === 'sweep' || s.kind === 'back') && s.t >= s.wu && s.t < s.wu + s.ac + 0.06) { // the swoosh
@@ -1555,6 +1751,8 @@ function drawFoe(f) {
     if (f.face < 0) { w.save(); w.translate(dx + ww, dy); w.scale(-1, 1); w.drawImage(img, 0, 0, ww, hh); w.restore(); } else w.drawImage(img, dx, dy, ww, hh);
   } else [sx, sy] = sprAt(s, x, f.y + bob, f.face < 0, f.flash > 0);
   if (f.slow > 0) { w.fillStyle = 'rgba(124,196,234,0.55)'; w.fillRect(sx, sy + s.h - 3, s.w, 3); }
+  if (f.freeze > 0) { w.globalAlpha = 0.6; w.drawImage(s.white, sx, sy); w.globalAlpha = 1; w.fillStyle = '#8fd8ff'; w.fillRect(sx - 1, sy + s.h - 4, 2, 5); w.fillRect(sx + s.w - 1, sy + s.h - 6, 2, 7); w.fillRect(sx + 2, sy + s.h - 2, s.w - 4, 3); }
+  if (f.shock > 0 && Math.floor(state.t * 20) % 2) { w.fillStyle = '#ffe86a'; w.fillRect(sx - 1, sy + 2, 2, 2); w.fillRect(sx + s.w - 1, sy + 5, 2, 2); w.fillRect(sx + 4, sy - 2, 2, 2); }
   if (f.kind === 'candle') { // its live flame
     const fl = Math.floor(state.t * 12 + f.bob) % 3;
     w.fillStyle = '#ffd76b'; w.fillRect(sx + 4, sy - 2 - fl, 2, 2 + fl);
@@ -1614,6 +1812,7 @@ function drawDoors() {
       w.fillStyle = '#4a4a66'; w.fillRect(sx + 1, sy + 1, ww - 2, hh - 2);
       w.fillStyle = '#737c8e'; for (let i = 0; i < 4; i++) horiz ? w.fillRect(sx + 3 + i * 8, sy + 2, 2, hh - 4) : w.fillRect(sx + 2, sy + 3 + i * 8, ww - 4, 2);
       w.fillStyle = '#ffd76b'; w.fillRect(sx + ww / 2 - 2, sy + hh / 2 - 3, 4, 4); w.fillStyle = '#2b1d2f'; w.fillRect(sx + ww / 2 - 1, sy + hh / 2 - 2, 2, 3);
+      w.strokeStyle = `rgba(190,140,255,${0.45 + 0.35 * Math.sin(state.t * 2.5)})`; w.lineWidth = 1; w.beginPath(); w.arc(sx + ww / 2, sy + hh / 2, 6, 0, Math.PI * 2); w.stroke();
     } else if (why) { // barred; the bars of a room just sealed are still dropping
       const near = friendsDoor(ps) && (ps.liftT || 0) > state.t; // a friend just let in
       ps.lift = (ps.lift || 0) + ((near ? 1 : 0) - (ps.lift || 0)) * 0.25; // lifted for a friend walking through
@@ -1730,6 +1929,8 @@ function lights() { // light sources in world pixels: [x, y, radius]
   for (const p of room.peds) L.push([p.x, p.y - 10, 26]);
   for (const ps of world.passes) if (ps.exit && !passShut(ps)) L.push([ps.cx, ps.cy, 26]);
   if (room.kind === 'camp') L.push([ALTAR[0], ALTAR[1] - 12, state.offered ? 40 : 30]);
+  for (const c of world.cells) for (const o of c.pools || []) if (o.fx === 'fire' || o.fx === 'zap') L.push([o.x, o.y - 6, o.r + 22]);
+  for (const c of world.cells) for (const st of c.stones || []) L.push([st.x, st.y - 10, st.lit ? 34 : 20]);
   for (const c of world.cells) { // what glows in every room, seen through the doorways
     if (c.kind === 'start' || c.kind === 'treasure') L.push([c.ox + STATUE[0], c.oy + STATUE[1] - 26, 64]);
     if (c.stair && !c.locked) L.push([c.stair.x, c.stair.y + 4, 34]);
@@ -1770,6 +1971,7 @@ function drawWorld() {
   w.fillStyle = 'rgba(8,6,20,0.45)'; w.fillRect(-EX, 0, VW + 2 * EX, VH);
   w.drawImage(world.canvas, -cam.x, -cam.y);
   drawDoors();
+  drawFloorMagic();
   if (room.kind === 'camp') { drawCampfire(11 * TS, 7 * TS); shadow(ALTAR[0], ALTAR[1], 16); sprAt(SPR.altar, ALTAR[0], ALTAR[1], false, false); }
   for (const cl of world.cells) {
     if (cl.stair) drawStairs(cl.stair, cl.locked, true);
@@ -1778,6 +1980,7 @@ function drawWorld() {
   room.peds.forEach(drawPed);
   for (const c of state.coins) { const s = SPR.coin; w.drawImage(s.img, Math.round(c.x - cam.x - 3), Math.round(c.y - cam.y - 6)); }
   const all = [...state.heroes.map(h => ({ y: h.y, d: () => drawHero(h) })), ...state.foes.filter(f => !f.dead).map(f => ({ y: f.y, d: () => drawFoe(f) })),
+    ...world.cells.flatMap(c => (c.stones || []).map((st, i) => ({ y: st.y, d: () => drawStone(c, i) }))),
     ...world.cells.flatMap(c => (c.pillars || []).filter(pl => !pl.gone).map(pl => ({ y: pl.y, d: () => drawPillar(pl) }))),
     ...world.cells.flatMap(c => (c.sleepers || []).map(z => ({ y: z.y, d: () => drawSleeper(z) }))),
     ...world.cells.filter(c => c.chest && !c.chest.open).map(c => ({ y: c.chest.y, d: () => drawChest(c.chest) })),
@@ -1785,13 +1988,17 @@ function drawWorld() {
   all.sort((a, b) => a.y - b.y).forEach(o => o.d());
   for (const s of state.shots) {
     const sx = Math.round(s.x - cam.x), sy = Math.round(s.y - cam.y);
-    if (s.kind === 'spike') { w.fillStyle = '#2b1d2f'; w.fillRect(sx - 2, sy - 2, 4, 4); w.fillStyle = '#e8434a'; w.fillRect(sx - 1, sy - 1, 2, 2); w.fillStyle = '#ffb0b8'; w.fillRect(sx - 1, sy - 1, 1, 1); }
+    if (s.kind === 'fireball') {
+      for (let i = 3; i >= 1; i--) { w.fillStyle = `rgba(232,83,42,${0.25 * (4 - i)})`; w.fillRect(Math.round(sx - s.vx * 0.02 * i) - 2, Math.round(sy - s.vy * 0.02 * i) - 2, 4, 4); }
+      w.fillStyle = '#e8532a'; w.fillRect(sx - 4, sy - 4, 8, 8); w.fillStyle = '#ffb040'; w.fillRect(sx - 3, sy - 3, 6, 6); w.fillStyle = '#fff2b0'; w.fillRect(sx - 1, sy - 1, 3, 3);
+    } else if (s.kind === 'spike') { w.fillStyle = '#2b1d2f'; w.fillRect(sx - 2, sy - 2, 4, 4); w.fillStyle = '#e8434a'; w.fillRect(sx - 1, sy - 1, 2, 2); w.fillStyle = '#ffb0b8'; w.fillRect(sx - 1, sy - 1, 1, 1); }
     else { w.fillStyle = '#2b1d2f'; w.fillRect(sx - 2, sy - 2, 4, 4); w.fillStyle = '#cf8f4f'; w.fillRect(sx - 1, sy - 1, 2, 2); w.fillStyle = '#5b3a28'; w.fillRect(sx - 1, sy - 2, 2, 1); }
   }
   for (const r of state.rings) { w.strokeStyle = `rgba(${r.col || '255,215,107'},${r.t / 0.3})`; w.lineWidth = 2; w.beginPath(); w.arc(r.x - cam.x, r.y - cam.y, r.r, 0, Math.PI * 2); w.stroke(); }
   for (const p of state.parts) { w.fillStyle = p.col; w.globalAlpha = Math.max(0, Math.min(1, p.life / p.max * 1.5)); w.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), p.size, p.size); }
   w.globalAlpha = 1;
   drawDark();
+  drawGlowMagic();
   for (const cl of world.cells) if (cl.chest && !cl.chest.open) drawChestSign(cl.chest);
   for (const f of state.foes) { drawTelegraph(f); drawEyes(f); }
   // Revive rings over the fallen.
@@ -1818,9 +2025,13 @@ function drawHud() {
   const k = Math.max(0, Math.min(1, 1 - P.dashCd / (tune.dashCooldown * S.dashMul)));
   ctx.fillStyle = 'rgba(20,10,28,0.8)'; ctx.fillRect(24, 50, 104, 10);
   ctx.fillStyle = k >= 1 ? '#fff8e6' : '#8a7a90'; ctx.fillRect(26, 52, 100 * k, 6);
-  ctx.imageSmoothingEnabled = false; ctx.drawImage(SPR.coin.img, 24, 70, 24, 24); ctx.imageSmoothingEnabled = true;
-  text(`${state.runCoins}`, 56, 83, 22, '#ffd76b', 'left');
-  if (state.keys > 0) { ctx.imageSmoothingEnabled = false; ctx.drawImage(SPR.i_key.img, 24, 102, 24, 24); ctx.imageSmoothingEnabled = true; text(`× ${state.keys}`, 56, 115, 20, '#ffd76b', 'left'); }
+  ctx.fillStyle = 'rgba(20,10,28,0.8)'; ctx.fillRect(24, 64, 104, 14); // mana, with a notch at a full spell's cost
+  ctx.fillStyle = P.mana >= spellCost(0.3) ? '#8a78f0' : '#5a4a80'; ctx.fillRect(26, 66, 100 * Math.max(0, P.mana) / S.maxMana, 10);
+  ctx.fillStyle = '#fff8e6'; ctx.fillRect(26 + 100 * Math.min(1, spellCost(1) / S.maxMana), 66, 2, 10);
+  text(`法術：${spellEls().map(e => EL[e].name).join('＋')}`, 138, 72, 17, EL[spellEls()[0]].col, 'left');
+  ctx.imageSmoothingEnabled = false; ctx.drawImage(SPR.coin.img, 24, 86, 24, 24); ctx.imageSmoothingEnabled = true;
+  text(`${state.runCoins}`, 56, 99, 22, '#ffd76b', 'left');
+  if (state.keys > 0) { ctx.imageSmoothingEnabled = false; ctx.drawImage(SPR.i_key.img, 24, 118, 24, 24); ctx.imageSmoothingEnabled = true; text(`× ${state.keys}`, 56, 131, 20, '#ffd76b', 'left'); }
   const where = state.floor === 0 ? ROOM_NAME.camp : `第 ${state.floor} 層 · ${ROOM_NAME[room.kind]}${state.hard ? ' · 通行證' : ''}`;
   text(where, W / 2, 30, 22, '#fff8e6');
   if (state.save.god) text('God 模式', W / 2, 58, 16, '#ffd76b');
@@ -1857,7 +2068,7 @@ function drawHud() {
   if (room.stair && !room.locked) { const [sx, sy] = worldToScreen(room.stair.x, room.stair.y + 14); text('樓梯：往上走進去', sx, sy + 40, 18, '#ffd76b'); }
   for (const d in room.pass || {}) { const ps = room.pass[d]; if (passShut(ps) === 'key' && Math.hypot(P.x - ps.cx, P.y - ps.cy) < 56) {
     const [sx, sy] = worldToScreen(ps.cx, ps.cy);
-    text(state.keys > 0 ? '走過去用鑰匙開門' : '鎖住了：去別的房間找鑰匙', Math.max(160, Math.min(W - 160, sx)), Math.max(150, Math.min(H - 120, sy + (d === 'n' ? 80 : -50))), 18, '#ffd76b');
+    text(state.keys > 0 ? '走過去用鑰匙開門' : '魔法封印：去別的房間找鑰匙', Math.max(160, Math.min(W - 160, sx)), Math.max(150, Math.min(H - 120, sy + (d === 'n' ? 80 : -50))), 18, '#ffd76b');
   } }
   if (room.kind === 'camp') {
     const [ax, ay] = worldToScreen(ALTAR[0], ALTAR[1] - 18);
@@ -1879,7 +2090,7 @@ function drawHud() {
   }
   if (state.pack.tray.length && !state.packOpen) text(K('背包裡有新道具：按 Tab 擺放', '背包裡有新道具：按背包鈕擺放'), W / 2, 600, 20, '#ffd76b');
   if (state.tip && state.tip.t > 0) text(touchMode ? state.tip.text.replace('WASD 移動 · 空白鍵衝刺', '左邊拖曳移動 · 衝刺鈕閃避').replace('按空白鍵衝刺', '按衝刺鈕') : state.tip.text, touchMode ? 560 : W / 2, 690, 20, '#fff8e6');
-  else if (!touchMode) text('Tab 背包 · 空白鍵 衝刺 · 左鍵 連擊 · 右鍵按住 蓄力重砸', W / 2, 696, 15, '#a89ab0');
+  else if (!touchMode) text('Tab 背包 · 空白鍵 衝刺 · 左鍵 連擊 · 右鍵按住 詠唱法術', W / 2, 696, 15, '#a89ab0');
   if (state.banner && state.banner.t > 0) {
     ctx.globalAlpha = Math.min(1, state.banner.t);
     text(state.banner.text, W / 2, 230, 48, '#fff8e6');
@@ -1949,10 +2160,11 @@ function drawPack() {
   // The build's numbers: right column on the reward screen, left column otherwise.
   const ex = R ? 920 : 40, ew = R ? 18 : 22;
   text('效果', ex, 150, ew, '#ffd76b', 'left');
-  const flags = [S.burn && '燃燒', S.frost && '冰凍', S.bell && '震波', S.thornDash && '衝刺傷害'].filter(Boolean).join('、') || '無';
+  const flags = [S.burn && '點燃', S.frost && '減速', S.zap && '落雷', S.thornDash && '衝刺傷害'].filter(Boolean).join('、') || '無';
   text(`傷害 ${S.dmg} · 範圍 ${Math.round(S.range)} · 揮速 ${Math.round(100 / S.swingMul)}%`, ex, 186, 16, '#fff8e6', 'left');
   text(`特效：${flags}`, ex, 212, 16, '#fff8e6', 'left');
-  let y = 252;
+  text(`法術：${spellEls().map(e => EL[e].name).join('＋')} · 魔力 ${S.maxMana} · 花費 ${spellCost(1)}`, ex, 236, 16, EL[spellEls()[0]].col, 'left');
+  let y = 274;
   for (const it of state.pack.items) {
     if (it.type === 'hammer') continue;
     text(`${ITEMS[it.type].name}　${it.on ? '生效中' : '沒碰到大錘'}`, ex, y, 16, it.on ? '#ffd76b' : '#9a8aa0', 'left');
@@ -2024,6 +2236,7 @@ function drawMap() { // the floor so far: rooms seen, the one you are in, the lo
     if (c.kind === 'stairs') text('▲', mx2, my2 + 1, 14, '#fff8e6');
     if (c.kind === 'boss') { ctx.fillStyle = '#e8434a'; ctx.fillRect(mx2 - 4, my2 - 4, 8, 8); }
     if (c.chest && !c.chest.open) { ctx.fillStyle = c.chest.kind === 'cursed' ? '#a060c0' : '#cf8f4f'; ctx.fillRect(mx2 - 5, my2 - 3, 10, 7); }
+    if (c.stones && !c.solved) { ctx.fillStyle = '#8fd8ff'; for (let k = 0; k < 3; k++) ctx.fillRect(x + 4 + k * 6, y + 8, 3, 7); }
     if (c.pillars && !c.solved) c.pillars.forEach((pl, k) => { if (!pl.gone) { ctx.fillStyle = PILLAR_COL[k]; ctx.fillRect(x + 3 + (k % 2) * 11, y + 3 + Math.floor(k / 2) * 11, 5, 5); } });
   }
 }
@@ -2104,7 +2317,7 @@ const scenes = {
       blitWorld();
       text(TITLE, W / 2, 96, 60, '#fff8e6');
       text('看起來很療癒，打起來很硬派', W / 2, 152, 22, '#ffd76b');
-      (touchMode ? ['左半邊拖曳：移動（推到底、沒怪物時奔跑）', '攻擊鈕：點＝自動瞄準，按住拖曳＝自己瞄準（三段連擊）', '重擊鈕：按住蓄力（可拖曳瞄準），放開重砸', '衝刺鈕：閃避（一開始就無敵）', '背包鈕：拖曳擺放 · 互動鈕：寶箱、祭壇與營火'] : CONTROLS)
+      (touchMode ? ['左半邊拖曳：移動（推到底、沒怪物時奔跑）', '攻擊鈕：點＝自動瞄準，按住拖曳＝自己瞄準（三段連擊）', '法術鈕：按住詠唱（可拖曳瞄準），放開施放', '衝刺鈕：閃避（一開始就無敵）', '背包鈕：拖曳擺放 · 互動鈕：寶箱、祭壇與營火'] : CONTROLS)
         .forEach((c, i) => text(c, 40, 240 + i * 34, 18, '#e8d8c0', 'left'));
       text(`${K('T', '點這裡')}：AI 夥伴 ${state.save.ai ? '開' : '關'}`, W - 40, 240, 20, state.save.ai ? '#8cc05e' : '#ff8090', 'right');
       text(state.save.ai ? '四人隊伍：你是兔兔' : '一個人闖塔，倒下就結束', W - 40, 274, 18, '#e8d8c0', 'right');
@@ -2149,14 +2362,15 @@ const scenes = {
       // Shots.
       for (const s of state.shots) {
         s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
-        if (s.life <= 0 || solidAt(s.x, s.y)) { s.dead = true; puff(s.x, s.y, s.kind === 'spike' ? '#e8434a' : '#cf8f4f', 3, 20, 0.2); continue; }
+        if (s.life <= 0 || solidAt(s.x, s.y)) { s.dead = true; if (s.kind === 'fireball') { explode(s); continue; } puff(s.x, s.y, s.kind === 'spike' ? '#e8434a' : '#cf8f4f', 3, 20, 0.2); continue; }
         if (s.team === 'foe') {
           for (const h of state.heroes) if (!h.downed && h.inv <= 0 && Math.hypot(h.x - s.x, h.y - 5 - s.y) < h.r + 2) { hurt(h, s.dmg); s.dead = true; break; }
         } else {
-          for (const f of state.foes) if (!f.dead && f.spawn <= 0 && Math.hypot(f.x - s.x, f.y - 5 - s.y) < f.r + 2) { hitFoe(f, s.dmg, Math.atan2(s.vy, s.vx), 30, false); s.dead = true; break; }
+          for (const f of state.foes) if (!f.dead && f.spawn <= 0 && Math.hypot(f.x - s.x, f.y - 5 - s.y) < f.r + 2) { if (s.kind === 'fireball') explode(s); else hitFoe(f, s.dmg, Math.atan2(s.vy, s.vx), 30, false); s.dead = true; break; }
         }
       }
       state.shots = state.shots.filter(s => !s.dead);
+      updMagic(dt);
       state.foes = state.foes.filter(f => !f.dead);
       if (room.locked && state.foes.length === 0) roomClear();
       // Coins pop out, then fly to the bunny.
@@ -2294,7 +2508,7 @@ function drawTouch() {
   for (const f of state.foes) if (!f.dead) danger.push([...worldToScreen(f.x, f.y - 6), (f.r || 8) * SC + 24]);
   for (const sh of state.shots) if (sh.team === 'foe') danger.push([...worldToScreen(sh.x, sh.y), 16]);
   for (const k in BTN) {
-    const b0 = BTN[k], b = { ...b0, x: btnX(b0) }, on = touchHeld.has(k), dim = k === 'use' && !near;
+    const b0 = BTN[k], b = { ...b0, x: btnX(b0) }, on = touchHeld.has(k), dim = (k === 'use' && !near) || (k === 'heavy' && P.mana < spellCost(0.3) && !(P.charge > 0));
     const hidden = danger.some(([x, y, r]) => Math.hypot(x - b.x, y - b.y) < b.r + r);
     ctx.globalAlpha = hidden ? tune.touchFade : 1; // something is under it: see through, still pressable
     ctx.fillStyle = on ? 'rgba(255,215,107,0.45)' : 'rgba(20,10,28,0.45)';
@@ -2302,7 +2516,7 @@ function drawTouch() {
     ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     if (k === 'heavy' && P.charge > 0) { // the charge fills the button's rim
       ctx.strokeStyle = P.chargeFull ? '#fff8e6' : '#ffd76b'; ctx.lineWidth = 6;
-      ctx.beginPath(); ctx.arc(b.x, b.y, b.r - 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, P.charge / tune.heavyChargeTime)); ctx.stroke(); ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r - 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, P.charge / tune.castTime)); ctx.stroke(); ctx.lineWidth = 3;
     }
     if (k === 'dash' && P.dashCd > 0) { // the dash coming back
       ctx.strokeStyle = 'rgba(138,122,144,0.9)'; ctx.lineWidth = 6;

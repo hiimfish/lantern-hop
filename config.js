@@ -54,13 +54,47 @@ window.CONFIG = {
   combo3Lunge:   { value: 12,   min: 0,   max: 40,  step: 1 },    // px the bunny lunges forward
   combo3Knock:   { value: 260,  min: 0,   max: 500, step: 10 },
 
-  // ---- The heavy slam: hold to charge ----
-  heavyChargeTime: { value: 0.7, min: 0.2, max: 2,  step: 0.05 }, // s to full power
-  heavyDamageMul:  { value: 3,   min: 1,   max: 6,  step: 0.1 },  // at full power
-  heavyRadius:     { value: 46,  min: 16,  max: 90, step: 2 },    // px at full power
-  heavyKnock:      { value: 320, min: 0,   max: 600, step: 10 },
-  heavyRecover:    { value: 0.45, min: 0.1, max: 1.2, step: 0.05 },
-  heavyMoveSlow:   { value: 0.6, min: 0,   max: 1,  step: 0.05 },  // speed while charging, fraction (1 = no slowdown)
+  // ---- Magic: the heavy button chants a spell; the runes beside the hammer decide it ----
+  manaMax:       { value: 100,  min: 40,  max: 300, step: 10 },
+  manaRegen:     { value: 9,    min: 0,   max: 40,  step: 1 },    // mana a second (none while chanting)
+  spellCost:     { value: 35,   min: 5,   max: 100, step: 5 },    // a full chant; a short one costs less
+  castTime:      { value: 0.7,  min: 0.2, max: 2,   step: 0.05 }, // s to full power
+  castRecover:   { value: 0.35, min: 0.1, max: 1.2, step: 0.05 },
+  castMoveSlow:  { value: 0.5,  min: 0,   max: 1,   step: 0.05 }, // speed while chanting, fraction (1 = no slowdown)
+  spellDamage:   { value: 9,    min: 1,   max: 40,  step: 1 },    // at full power, one element
+  spellRadius:   { value: 46,   min: 16,  max: 90,  step: 2 },    // px, the ring cast with no rune
+  spellKnock:    { value: 300,  min: 0,   max: 600, step: 10 },
+  fireSpeed:     { value: 150,  min: 60,  max: 320, step: 10 },
+  fireRange:     { value: 120,  min: 40,  max: 260, step: 10 },
+  fireRadius:    { value: 30,   min: 10,  max: 80,  step: 2 },
+  iceRange:      { value: 70,   min: 30,  max: 160, step: 5 },
+  iceArc:        { value: 75,   min: 20,  max: 180, step: 5 },    // degrees
+  freezeTime:    { value: 1.6,  min: 0.3, max: 5,   step: 0.1 },  // s (a boss holds 0.3 of it)
+  zapRange:      { value: 120,  min: 40,  max: 240, step: 10 },
+  zapChain:      { value: 2,    min: 0,   max: 6,   step: 1 },    // leaps after the first foe
+  zapJump:       { value: 50,   min: 20,  max: 120, step: 5 },
+  shockStun:     { value: 0.4,  min: 0,   max: 2,   step: 0.05 },
+  zapEvery:      { value: 3,    min: 2,   max: 6,   step: 1 },    // the thunder rune: every Nth swing calls a bolt
+  zapSwingDamage: { value: 3,   min: 1,   max: 12,  step: 1 },
+  zapSwingRange: { value: 60,   min: 20,  max: 140, step: 5 },
+
+  // ---- The floor answers: water, oil, rune traps ----
+  poolsMax:      { value: 2,    min: 0,   max: 5,   step: 1 },    // pools in a room, at most
+  poolRadius:    { value: 20,   min: 8,   max: 40,  step: 1 },
+  oilSlow:       { value: 0.7,  min: 0.3, max: 1,   step: 0.05 }, // speed in oil, fraction
+  oilBurnTime:   { value: 4,    min: 1,   max: 10,  step: 0.5 },
+  oilBurnDamage: { value: 2,    min: 1,   max: 10,  step: 1 },    // to a foe, each tick
+  icePoolTime:   { value: 4,    min: 1,   max: 10,  step: 0.5 },
+  zapPoolTime:   { value: 1.6,  min: 0.5, max: 5,   step: 0.1 },
+  zapPoolDamage: { value: 3,    min: 1,   max: 12,  step: 1 },
+  poolHurt:      { value: 1,    min: 0,   max: 4,   step: 1 },    // half-hearts to the bunny in a burning or live pool
+  trapChance:    { value: 0.35, min: 0,   max: 1,   step: 0.05 }, // chance a room has a rune trap
+  trapRadius:    { value: 18,   min: 8,   max: 40,  step: 1 },
+  trapDelay:     { value: 0.9,  min: 0.3, max: 3,   step: 0.1 },  // s of warning
+  trapCool:      { value: 4,    min: 1,   max: 15,  step: 0.5 },
+  trapDamage:    { value: 1,    min: 0,   max: 4,   step: 1 },    // half-hearts
+  trapFoeDamage: { value: 6,    min: 1,   max: 30,  step: 1 },
+  shrineChance:  { value: 0.6,  min: 0,   max: 1,   step: 0.05 }, // chance a floor has the rune-stone shrine
 
   // ---- Backpack items ----
   burnDps:       { value: 2,    min: 0.5, max: 10,  step: 0.5 },  // damage per second
@@ -77,9 +111,11 @@ window.CONFIG = {
   magnetKnock:   { value: 0.7,  min: 0,   max: 2,   step: 0.1 },  // knockback added, fraction
   carrotHeal:    { value: 1,    min: 0,   max: 4,   step: 1 },    // half-hearts per cleared room
   handleRange:   { value: 0.4,  min: 0.1, max: 1,   step: 0.05 }, // range added, fraction
-  bellEvery:     { value: 3,    min: 2,   max: 6,   step: 1 },    // every Nth swing
-  bellRadius:    { value: 44,   min: 20,  max: 90,  step: 2 },    // px
-  bellDamage:    { value: 3,    min: 1,   max: 10,  step: 1 },
+  staffReach:    { value: 0.3,  min: 0,   max: 1,   step: 0.05 }, // the mithril haft: spell range added, fraction
+  crystalMana:   { value: 40,   min: 0,   max: 150, step: 10 },
+  crystalRegen:  { value: 4,    min: 0,   max: 20,  step: 1 },
+  crystalCostCut: { value: 0.25, min: 0,  max: 0.7, step: 0.05 },
+  lensPower:     { value: 0.4,  min: 0,   max: 1.5, step: 0.05 },
   thornHp:       { value: 2,    min: 1,   max: 6,   step: 1 },    // half-hearts
   thornDash:     { value: 3,    min: 1,   max: 10,  step: 1 },    // damage a dash deals
   oilLight:      { value: 0.35, min: 0.1, max: 1,   step: 0.05 }, // lantern radius added, fraction
