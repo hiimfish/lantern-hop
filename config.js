@@ -123,6 +123,15 @@ window.CONFIG = {
   // ---- Room clear and its reward ----
   clearHitstop:  { value: 0, min: 0,   max: 0.3, step: 0.01 }, // s the world freezes on the last kill of a room
   rewardDelay:   { value: 0.9,  min: 0.2, max: 3,   step: 0.1 },  // s after a clear before the reward cards open (coins fly in first)
+  gearHp:        { value: 1,    min: 0,   max: 3,   step: 1 },    // hearts a step of 'hp' on a piece of equipment adds
+  gearMana:      { value: 20,   min: 0,   max: 60,  step: 5 },    // mana a step of 'mana' adds
+  gearRegen:     { value: 3,    min: 0,   max: 10,  step: 1 },    // mana a second a step of 'regen' adds
+  gearSpeed:     { value: 0.08, min: 0,   max: 0.3, step: 0.02 }, // walking speed a step of 'speed' adds, fraction
+  gearGuard:     { value: 0.12, min: 0,   max: 0.4, step: 0.02 }, // chance a step of 'guard' gives to shrug off a hit
+  gearSpell:     { value: 0.15, min: 0,   max: 0.5, step: 0.05 }, // spell damage a step of 'spell' adds, fraction
+  gearDamage:    { value: 1,    min: 0,   max: 4,   step: 1 },    // swing damage a step of 'dmg' adds
+  gearChestChance: { value: 1,  min: 0,   max: 1,   step: 0.05 }, // chance an opened treasure chest or mimic also drops equipment
+  gearFightChance: { value: 0.2, min: 0,  max: 1,   step: 0.05 }, // chance a cleared fight room drops equipment
   rewardCards:   { value: 3,    min: 1,   max: 3,   step: 1 },    // cards to pick one from
 
   // ---- The cursed chest (a gamble after a plain fight) ----
