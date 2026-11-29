@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="提燈兔">
 <meta name="theme-color" content="#0b0814">
 <!-- The build this page is: "dev" here; tools/deploy-lantern-hop.sh stamps it and version.json in dist/, and update-check.js compares them. -->
-<meta name="build" content="20261129-143834">
+<meta name="build" content="20261129-145421">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="icon" href="assets/icon-192.png">
 <title>提燈兔 Lantern Hop</title>
@@ -410,12 +410,13 @@ const PALS = [
   { floor: '#9a8aa0', alt: '#90809a', grout: '#76667e', moss: '#6e9458', top: '#c0b0c8', face: '#665870', edge: '#2a2030', brick: '#584a62' },
   { floor: '#8a8aaa', alt: '#8282a2', grout: '#6a6a88', moss: '#5e8a72', top: '#b0b2d0', face: '#5a5a7a', edge: '#221c30', brick: '#4c4c6a' },
 ];
-let room = null;
+let room = null, world = null; // room: the cell the bunny is in; world: the floor's one map
+const CW = RW * TS, CH = RH * TS; // a room's size in world pixels
 function solidTile(tx, ty) {
-  if (tx < 0 || ty < 0 || tx >= RW || ty >= RH) return true;
-  const v = room.grid[ty * RW + tx];
+  if (!world || tx < 0 || ty < 0 || tx >= world.TW || ty >= world.TH) return true;
+  const i = ty * world.TW + tx, v = world.grid[i];
   if (v === 1 || v === 2) return true; // 2: a pillar
-  if (v >= 10) return room.locked || room.sealed || !!room.keyLock[DNAME[v - 10]]; // a door
+  if (v === 3) return !!passShut(world.door.get(i)); // a doorway
   return false;
 }
 const solidAt = (x, y) => solidTile(Math.floor(x / TS), Math.floor(y / TS));
@@ -425,17 +426,27 @@ function collides(e) {
 }
 function moveBody(e, dx, dy) { // axis by axis; true when a wall stopped it
   let hitWall = false;
-  e.x += dx; if (collides(e)) { e.x -= dx; hitWall = true; }
-  e.y += dy; if (collides(e)) { e.y -= dy; hitWall = true; }
+  e.x += dx; if (collides(e)) { e.x -= dx; hitWall = true; if (!dy) slide(e, dx, 'x'); }
+  e.y += dy; if (collides(e)) { e.y -= dy; hitWall = true; if (!dx) slide(e, dy, 'y'); }
   return hitWall;
 }
-function paintRoom(rm) {
-  const c = document.createElement('canvas'); c.width = RW * TS; c.height = RH * TS;
-  const g = c.getContext('2d'), P = rm.pal;
-  const isWall = (x, y) => x < 0 || y < 0 || x >= RW || y >= RH || rm.grid[y * RW + x] === 1;
-  for (let ty = 0; ty < RH; ty++) for (let tx = 0; tx < RW; tx++) {
-    const X = tx * TS, Y = ty * TS, v = rm.grid[ty * RW + tx];
+function slide(e, d, ax) { // stopped by a corner: ease round it toward the nearer gap, so doorways are easy to walk into
+  const o = ax === 'x' ? 'y' : 'x';
+  for (let k = 1; k <= 6; k++) for (const sg of [-1, 1]) {
+    e[o] += sg * k; e[ax] += d; const ok = !collides(e); e[ax] -= d; e[o] -= sg * k;
+    if (ok) { const step = sg * Math.min(k, Math.abs(d) + 0.5); e[o] += step; if (collides(e)) e[o] -= step; return; }
+  }
+}
+function paintWorld(wd) {
+  const c = document.createElement('canvas'); c.width = wd.TW * TS; c.height = wd.TH * TS;
+  const g = c.getContext('2d'), P = wd.pal, TW = wd.TW, TH = wd.TH, id = state.floor * 31;
+  const isWall = (x, y) => x < 0 || y < 0 || x >= TW || y >= TH || wd.grid[y * TW + x] === 1;
+  for (let ty = 0; ty < TH; ty++) for (let tx = 0; tx < TW; tx++) {
+    const X = tx * TS, Y = ty * TS, v = wd.grid[ty * TW + tx];
     if (v === 1) {
+      let solid = true; // deep rock, far from any floor: dark
+      for (let yy = -1; yy <= 1 && solid; yy++) for (let xx = -1; xx <= 1; xx++) if (!isWall(tx + xx, ty + yy)) { solid = false; break; }
+      if (solid) { g.fillStyle = '#16111f'; g.fillRect(X, Y, TS, TS); continue; }
       g.fillStyle = P.top; g.fillRect(X, Y, TS, TS);
       if (!isWall(tx, ty + 1)) { // the wall's face, seen from above
         g.fillStyle = P.face; g.fillRect(X, Y + 7, TS, 9);
@@ -447,11 +458,11 @@ function paintRoom(rm) {
       if (!isWall(tx - 1, ty)) g.fillRect(X, Y, 1, TS);
       if (!isWall(tx + 1, ty)) g.fillRect(X + TS - 1, Y, 1, TS);
     } else {
-      const hsh = hash(tx, ty + rm.id * 31);
+      const hsh = hash(tx, ty + id);
       g.fillStyle = hsh < 0.5 ? P.floor : P.alt; g.fillRect(X, Y, TS, TS);
       g.fillStyle = P.grout; g.fillRect(X, Y + TS - 1, TS, 1); g.fillRect(X + TS - 1, Y, 1, TS);
       if (hsh > 0.9) { g.fillRect(X + 4, Y + 5, 3, 1); g.fillRect(X + 6, Y + 6, 1, 3); g.fillRect(X + 7, Y + 9, 2, 1); }
-      const h2 = hash(ty * 7 + 3, tx * 5 + rm.id);
+      const h2 = hash(ty * 7 + 3, tx * 5 + id);
       if (h2 < 0.14) { g.fillStyle = P.moss; g.fillRect(X + 2, Y + 11, 3, 2); g.fillRect(X + 4, Y + 10, 2, 1); g.fillRect(X + 9, Y + 12, 2, 2); }
       if (isWall(tx, ty - 1)) { g.fillStyle = 'rgba(20,10,30,0.25)'; g.fillRect(X, Y, TS, 3); }
     }
@@ -462,15 +473,12 @@ function paintRoom(rm) {
 // A tree of rooms grown from the start; the farthest holds the stairs (the queen on floor 3),
 // behind a locked door whose key waits in a chest somewhere else on the floor.
 const DIRS = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }, OPP = { n: 's', s: 'n', w: 'e', e: 'w' };
-const DNAME = ['n', 's', 'w', 'e'], DOOR_V = { n: 10, s: 11, w: 12, e: 13 };
-const DOOR_T = { n: [[10, 0], [11, 0]], s: [[10, RH - 1], [11, RH - 1]], w: [[0, 6], [0, 7]], e: [[RW - 1, 6], [RW - 1, 7]] };
-const DOOR_C = { n: [11 * TS, TS], s: [11 * TS, (RH - 1) * TS], w: [TS, 7 * TS], e: [(RW - 1) * TS, 7 * TS] };
-const ENTRY = { n: [11 * TS, 12 * TS - 6], s: [11 * TS, 2 * TS + 4], w: [20 * TS - 4, 7 * TS], e: [2 * TS + 4, 7 * TS] }; // by the way walked
+const DOOR_T = { n: [[10, 0], [11, 0]], s: [[10, RH - 1], [11, RH - 1]], w: [[0, 6], [0, 7]], e: [[RW - 1, 6], [RW - 1, 7]] }; // a room's doorway tiles
 const PILLAR_T = [[6, 5], [15, 5], [6, 9], [15, 9]];
 const PILLAR_COL = ['#e8434a', '#7cc4ea', '#ffd76b', '#8cc05e'], PILLAR_NAME = ['紅', '藍', '黃', '綠'];
 const ROOM_NAME = { camp: '營火 · 塔底', start: '女神像', fight: '怪物房', empty: '空房間', chest: '寶箱房', key: '寶箱房', mimic: '寶箱房',
   pillar: '機關柱房', stairs: '樓梯', boss: '塔頂 · 王房', treasure: '寶箱房 · 塔頂' };
-const CAMP = () => ({ id: 0, kind: 'camp', links: { n: 'up' }, keyLock: {}, cleared: true, foes: [], tpl: 0, chest: null });
+const CAMP = () => ({ id: 0, x: 0, y: 0, ox: 0, oy: 0, kind: 'camp', links: { n: 'up' }, keyLock: {}, cleared: true, foes: [], tpl: 0, chest: null });
 function foeList(f, extra) {
   const pool = f === 1 ? ['mush', 'mush', 'spit', 'beetle'] : ['mush', 'spit', 'beetle', 'candle', 'beetle'];
   const n = Math.max(1, tune.foesBase + (f - 1) * tune.foesPerFloor + Math.floor(rng() * 2) + extra + (state.hard ? tune.hardExtra : 0));
@@ -479,20 +487,29 @@ function foeList(f, extra) {
   return list;
 }
 function genFloor(f) {
-  const GW = tune.mapW, GH = tune.mapH, n = Math.min(GW * GH, tune.mapRooms + tune.mapRoomsPerFloor * (f - 1));
+  for (let t = 0; t < 40; t++) { const m = genTry(f); if (m) return m; }
+  return genTry(f, true);
+}
+function genTry(f, force) {
+  const GW = tune.mapW, GH = tune.mapH, n = Math.min(GW * GH - (f === 3 ? 1 : 0), tune.mapRooms + tune.mapRoomsPerFloor * (f - 1));
   const cells = [], at = {};
-  const add = (x, y) => { const c = { x, y, id: f * 100 + cells.length, links: {}, keyLock: {}, kind: 'empty', visited: false, cleared: true, foes: [], chest: null }; cells.push(c); at[x + ',' + y] = c; return c; };
+  const add = (x, y) => { const c = { x, y, ox: x * CW, oy: y * CH, id: f * 100 + cells.length, links: {}, keyLock: {}, kind: 'empty', visited: false, cleared: true, foes: [], chest: null }; cells.push(c); at[x + ',' + y] = c; return c; };
+  const free = (x, y) => x >= 0 && y >= 0 && x < GW && y < GH && !at[x + ',' + y];
   const start = add(Math.floor(rng() * GW), GH - 1);
   while (cells.length < n) {
     const open = [];
-    for (const c of cells) for (const d in DIRS) { const x = c.x + DIRS[d][0], y = c.y + DIRS[d][1]; if (x >= 0 && y >= 0 && x < GW && y < GH && !at[x + ',' + y]) open.push([c, d, x, y]); }
+    for (const c of cells) for (const d in DIRS) { const x = c.x + DIRS[d][0], y = c.y + DIRS[d][1]; if (free(x, y)) open.push([c, d, x, y]); }
     if (!open.length) break;
     const [c, d, x, y] = open[Math.floor(rng() * open.length)];
     const nc = add(x, y); c.links[d] = nc; nc.links[OPP[d]] = c; nc.pdir = OPP[d];
   }
   start.depth = 0; const q = [start];
   while (q.length) { const c = q.shift(); for (const d in c.links) { const o = c.links[d]; if (o.depth === undefined) { o.depth = c.depth + 1; q.push(o); } } }
-  const goal = cells.slice().sort((a, b) => b.depth - a.depth)[0]; // the farthest room is a dead end: one door in
+  const byDepth = cells.filter(c => c !== start && Object.keys(c.links).length === 1).sort((a, b) => b.depth - a.depth);
+  // On the top floor the queen's room needs a free side for the treasure room behind her.
+  const roomBeside = c => ['n', 'e', 'w', 's'].find(d => free(c.x + DIRS[d][0], c.y + DIRS[d][1]));
+  const goal = f === 3 && !force ? byDepth.find(roomBeside) : byDepth[0];
+  if (!goal) return null;
   start.kind = 'start'; goal.kind = f === 3 ? 'boss' : 'stairs';
   goal.keyLock[goal.pdir] = true; goal.links[goal.pdir].keyLock[OPP[goal.pdir]] = true;
   const rest = shuffled(cells.filter(c => c !== start && c !== goal));
@@ -510,45 +527,88 @@ function genFloor(f) {
     c.tpl = plain ? 1 + Math.floor(rng() * 5) : c.kind === 'chest' || c.kind === 'key' || c.kind === 'mimic' ? [0, 1, 3, 5][Math.floor(rng() * 4)] : 0;
     if (c.kind === 'fight' || c.kind === 'stairs') { c.foes = foeList(f, 0); c.cleared = false; }
     if (c.kind === 'boss') { c.foes = ['boss']; c.cleared = false; }
-    if (c.kind === 'chest' || c.kind === 'key' || c.kind === 'mimic') c.chest = { x: 11 * TS, y: 7 * TS + 12, kind: c.kind === 'chest' ? 'treasure' : c.kind, open: false };
-    if (c.kind === 'pillar') { const ans = Math.floor(rng() * 4); c.pillars = PILLAR_T.map(([x, y], k) => ({ tx: x, ty: y, x: x * TS + 8, y: y * TS + 15, col: k, gone: false, lit: false, right: k === ans })); }
+    if (c.kind === 'chest' || c.kind === 'key' || c.kind === 'mimic') c.chest = { x: c.ox + 11 * TS, y: c.oy + 7 * TS + 12, kind: c.kind === 'chest' ? 'treasure' : c.kind, open: false };
+    if (c.kind === 'pillar') { const ans = Math.floor(rng() * 4); c.pillars = PILLAR_T.map(([x, y], k) => { const tx = c.x * RW + x, ty = c.y * RH + y; return { tx, ty, x: tx * TS + 8, y: ty * TS + 15, col: k, gone: false, lit: false, right: k === ans }; }); }
   }
-  if (f === 3) { // past the queen: the treasure room, through a door that opens when she falls
-    const d = ['n', 'e', 'w', 's'].find(k => !goal.links[k]);
-    goal.links[d] = { id: 399, kind: 'treasure', links: { [OPP[d]]: goal }, keyLock: {}, cleared: true, foes: [], tpl: 0, off: true, visited: false,
-      chest: { x: 11 * TS, y: 7 * TS + 12, kind: 'final', open: false } };
+  if (f === 3 && !force) { // past the queen: the treasure room, through a doorway that opens when she falls
+    const d = roomBeside(goal), t = add(goal.x + DIRS[d][0], goal.y + DIRS[d][1]);
+    Object.assign(t, { kind: 'treasure', tpl: 0, off: true, chest: { x: t.ox + 11 * TS, y: t.oy + 7 * TS + 12, kind: 'final', open: false } });
+    goal.links[d] = t; t.links[OPP[d]] = goal;
   }
   return { w: GW, h: GH, cells, start, goal };
 }
-function buildRoom(cell) {
-  const rm = { id: cell.id, cell, kind: cell.kind, grid: new Uint8Array(RW * RH), locked: false, sealed: false, cleared: cell.cleared,
-    pal: PALS[state.floor], peds: [], chest: cell.chest, pillars: cell.pillars || null, keyLock: cell.keyLock };
-  for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) rm.grid[y * RW + x] = (x === 0 || y === 0 || x === RW - 1 || y === RH - 1) ? 1 : 0;
-  for (const [x0, y0, ww, hh] of TEMPLATES[cell.tpl]) for (let y = y0; y < y0 + hh; y++) for (let x = x0; x < x0 + ww; x++) rm.grid[y * RW + x] = 1;
-  for (const d in cell.links) for (const [x, y] of DOOR_T[d]) {
-    rm.grid[y * RW + x] = DOOR_V[d];
-    for (let k = 1; k <= 3; k++) rm.grid[(y - DIRS[d][1] * k) * RW + x - DIRS[d][0] * k] = 0; // keep the way in clear
+// The floor's one map: every room carved into a grid of rock, joined by doorways through the thick walls.
+function buildWorld(cells, cols, rows, pal) {
+  const TW = cols * RW, TH = rows * RH, grid = new Uint8Array(TW * TH).fill(1), door = new Map(), at = {};
+  const wd = { cols, rows, TW, TH, grid, door, at, cells, pal, passes: [] };
+  for (const c of cells) {
+    at[c.x + ',' + c.y] = c; c.pass = {}; c.peds = []; c.locked = false;
+    const X = c.x * RW, Y = c.y * RH;
+    for (let y = 1; y < RH - 1; y++) for (let x = 1; x < RW - 1; x++) grid[(Y + y) * TW + X + x] = 0;
+    for (const [x0, y0, ww, hh] of TEMPLATES[c.tpl]) for (let y = y0; y < y0 + hh; y++) for (let x = x0; x < x0 + ww; x++) grid[(Y + y) * TW + X + x] = 1;
   }
-  if (rm.pillars) for (const pl of rm.pillars) if (!pl.gone) rm.grid[pl.ty * RW + pl.tx] = 2;
-  return rm;
+  const open = (c, d, ps) => {
+    const X = c.x * RW, Y = c.y * RH;
+    for (const [x, y] of DOOR_T[d]) {
+      const i = (Y + y) * TW + X + x; grid[i] = 3; door.set(i, ps); ps.tiles.push([X + x, Y + y]);
+      for (let k = 1; k <= 3; k++) grid[(Y + y - DIRS[d][1] * k) * TW + X + x - DIRS[d][0] * k] = 0; // keep the way in clear
+    }
+  };
+  for (const c of cells) for (const d in c.links) {
+    const o = c.links[d];
+    if (typeof o === 'string') { const ps = { a: c, b: null, d, exit: true, tiles: [] }; open(c, d, ps); c.pass[d] = ps; wd.passes.push(ps); continue; }
+    if (d !== 'e' && d !== 's') continue; // each doorway once
+    const ps = { a: c, b: o, d, tiles: [], needs: o.kind === 'treasure' ? c : c.kind === 'treasure' ? o : null };
+    open(c, d, ps); open(o, OPP[d], ps); c.pass[d] = ps; o.pass[OPP[d]] = ps; wd.passes.push(ps);
+  }
+  for (const c of cells) if (c.pillars) for (const pl of c.pillars) if (!pl.gone) grid[pl.ty * TW + pl.tx] = 2;
+  for (const ps of wd.passes) {
+    const xs = ps.tiles.map(t => t[0]), ys = ps.tiles.map(t => t[1]);
+    ps.box = [Math.min(...xs) * TS, Math.min(...ys) * TS, (Math.max(...xs) + 1) * TS, (Math.max(...ys) + 1) * TS];
+    ps.cx = (ps.box[0] + ps.box[2]) / 2; ps.cy = (ps.box[1] + ps.box[3]) / 2;
+  }
+  wd.canvas = paintWorld(wd);
+  return wd;
 }
-function enterCell(cell, moved) {
-  state.cell = cell; cell.visited = true;
-  room = state.room = buildRoom(cell);
-  room.canvas = cell.canvas || (cell.canvas = paintRoom(room));
-  const [sx, sy] = moved ? ENTRY[moved] : cell.kind === 'camp' ? [11 * TS, 12 * TS - 2] : [11 * TS, 10 * TS];
-  const [ix, iy] = moved ? DIRS[moved] : [0, -1]; // inward
+function passShut(ps) { // why a doorway is closed: 'key', 'bar' (a fight, or the queen still up), 'seal' (no offering yet), or ''
+  if (ps.exit) return state.offered ? '' : 'seal';
+  if (ps.a.keyLock[ps.d]) return 'key';
+  if (ps.needs && !ps.needs.cleared) return 'bar';
+  if (room && room.locked && (ps.a === room || ps.b === room)) return 'bar';
+  return '';
+}
+const cellAt = (x, y) => world.at[Math.floor(x / CW) + ',' + Math.floor(y / CH)];
+function insideCell(c, e) { // well inside the room, past its doorway
+  const lx = e.x - c.ox, ly = e.y - c.oy;
+  return lx > TS + 6 && lx < CW - TS - 6 && ly > TS + 6 && ly < CH - TS - 6;
+}
+function placeHeroes(sx, sy) {
   state.heroes.forEach((h, k) => {
-    const side = [0, -12, 12, 0][k], fwd = [0, 8, 8, 16][k];
-    h.x = sx + ix * fwd + iy * side; h.y = sy + iy * fwd + ix * side;
+    h.x = sx + [0, -12, 12, 0][k]; h.y = sy + [0, 8, 8, 14][k];
     if (k > 0 && collides(h)) { h.x = sx; h.y = sy; }
-    h.dash = 0; h.swing = null; h.kx = 0; h.ky = 0;
+    h.dash = 0; h.swing = null; h.kx = 0; h.ky = 0; h.ti = undefined;
   });
-  state.runCoins += state.coins.length; // coins left behind are swept up
-  state.coins = []; state.shots = []; state.parts = []; state.foes = []; state.rings = [];
+}
+function pullAllies(c) { // the doors are about to slam: friends still outside slip in behind the bunny
+  const P = player();
+  state.heroes.forEach((h, k) => {
+    if (k === 0 || insideCell(c, h)) return;
+    h.x = P.x + [0, -10, 10, 0][k]; h.y = P.y + [0, 6, 6, 12][k]; if (collides(h)) { h.x = P.x; h.y = P.y; }
+    h.ti = undefined; puff(h.x, h.y - 5, '#fff8e6', 5, 30, 0.3);
+  });
+}
+// Walking into a room: its sleeping foes wake and its doors slam shut until they fall.
+function enterCell(cell) {
+  state.cell = cell; cell.visited = true; room = state.room = cell;
   state.roomT = 0;
-  if (cell.kind === 'camp') room.sealed = !state.offered; // the way in opens once the altar has its offering
-  if (!cell.cleared && cell.foes.length) { room.locked = true; placeFoes(cell.foes, false, sx, sy); }
+  state.runCoins += state.coins.length; state.coins = []; // coins left in the last room are swept up, not flown through walls
+  if (!cell.cleared && cell.foes.length) {
+    room.locked = true; pullAllies(cell);
+    state.foes = (cell.sleepers || []).map(z => { const f = makeFoe(z.kind, z.x, z.y); f.spawn = 0; f.face = z.flip ? -1 : 1; return f; });
+    cell.sleepers = [];
+    for (const f of state.foes) puff(f.x, f.y - 10, '#fff8e6', 4, 30, 0.3);
+    SFX.door(); state.shake = Math.max(state.shake, 2);
+  }
   if (cell.kind === 'boss') banner('塔頂 · 暗燭蛾后', '牠的翅膀會吹出尖刺，衝過來前地上會亮紅線');
   if (cell.kind === 'treasure') banner('寶箱房', '打開寶箱，再摸女神像回到營火');
   if (cell.kind === 'pillar' && !cell.solved) state.tip = { text: '四色機關柱：用大錘敲一根，敲對有獎勵，敲錯會跑出怪物', t: 6 };
@@ -556,44 +616,36 @@ function enterCell(cell, moved) {
   events.push({ type: 'room', floor: state.floor, kind: cell.kind });
 }
 function startFloor(f) {
-  state.floor = f; state.map = genFloor(f); state.keys = 0;
+  state.floor = f; state.keys = 0;
+  state.map = genFloor(f); world = buildWorld(state.map.cells, state.map.w, state.map.h, PALS[f]);
+  for (const c of state.map.cells) if (!c.cleared && c.foes.length) // asleep in their rooms, away from the doorways
+    c.sleepers = pickSpots(c, c.foes, Object.values(c.pass).map(ps => [ps.cx, ps.cy, 5 * TS])).map(([x, y, k]) => ({ kind: k, x, y, flip: rng() < 0.5 }));
+  state.runCoins += state.coins.length;
+  state.foes = []; state.shots = []; state.coins = []; state.parts = []; state.rings = []; state.trail = [];
+  const s = state.map.start; room = s; placeHeroes(s.ox + 11 * TS, s.oy + 10 * TS);
   banner(`第 ${f} 層`, ['找到鑰匙，打開鎖住的門，門後是往上的樓梯', '蠟燭靈出現了：先打召喚的本體', '最後一層：找到王房鑰匙，蛾后在塔頂等你'][f - 1]);
-  enterCell(state.map.start, null);
+  enterCell(s);
 }
-function exitDir(P) { // the door the bunny is walking out of
-  const L = state.cell.links, ok = d => L[d] && !room.keyLock[d];
-  if (ok('n') && P.y < TS + 8 && P.x > 10 * TS && P.x < 12 * TS) return 'n';
-  if (ok('s') && P.y > (RH - 1) * TS - 8 && P.x > 10 * TS && P.x < 12 * TS) return 's';
-  if (ok('w') && P.x < TS + 8 && P.y > 6 * TS && P.y < 8 * TS) return 'w';
-  if (ok('e') && P.x > (RW - 1) * TS - 8 && P.y > 6 * TS && P.y < 8 * TS) return 'e';
-  return null;
-}
-function goThrough(d) {
-  SFX.door(); state.fadeIn = 0.35;
-  if (state.floor === 0) { state.tip = null; startFloor(1); return; }
-  enterCell(state.cell.links[d], d);
-}
-function unlockDoor(d) {
-  state.keys--; room.keyLock[d] = false;
-  const o = state.cell.links[d]; if (o && o.keyLock) o.keyLock[OPP[d]] = false;
+function unlockPass(ps) {
+  state.keys--; ps.a.keyLock[ps.d] = false; ps.b.keyLock[OPP[ps.d]] = false;
   tone(660, 0.12, 'square', 0.2); tone(990, 0.2, 'square', 0.15);
-  const [x, y] = DOOR_C[d]; puff(x, y, '#ffd76b', 16, 60, 0.5);
-  banner('門打開了！', state.cell.links[d].kind === 'boss' ? '王房就在前面' : '門後是往上的樓梯', 1.8);
+  puff(ps.cx, ps.cy, '#ffd76b', 16, 60, 0.5);
+  banner('門打開了！', ps.a.kind === 'boss' || ps.b.kind === 'boss' ? '王房就在前面' : '門後是往上的樓梯', 1.8);
   events.push({ type: 'unlock' });
 }
-// Foes, placed away from where the bunny stands (ex, ey in world pixels).
-function placeFoes(list, elite, ex, ey) {
-  const spots = [];
+// Spots for foes in a room, away from the given [x, y, r] places; returns [x, y, kind] in world pixels.
+function pickSpots(cell, list, avoid) {
+  const spots = [], X = cell.x * RW, Y = cell.y * RH, TW = world.TW;
   for (let y = 2; y <= 11; y++) for (let x = 2; x <= 19; x++) {
     let ok = true;
-    for (let yy = -1; yy <= 1 && ok; yy++) for (let xx = -1; xx <= 1; xx++) if (room.grid[(y + yy) * RW + x + xx] !== 0) { ok = false; break; }
-    if (ok) spots.push([x, y]);
+    for (let yy = -1; yy <= 1 && ok; yy++) for (let xx = -1; xx <= 1; xx++) if (world.grid[(Y + y + yy) * TW + X + x + xx] !== 0) { ok = false; break; }
+    if (ok) spots.push([X + x, Y + y]);
   }
-  const far = ex === undefined ? spots : spots.filter(([x, y]) => Math.hypot(x * TS + 8 - ex, y * TS + 8 - ey) > 6 * TS);
+  const far = spots.filter(([x, y]) => avoid.every(([ax, ay, r]) => Math.hypot(x * TS + 8 - ax, y * TS + 8 - ay) > r));
   const pool = far.length >= 4 ? far : spots;
-  const used = [];
+  const used = [], out = [];
   for (const k of list) {
-    if (k === 'boss') { state.foes.push(makeFoe('boss', 11 * TS, 5 * TS)); continue; }
+    if (k === 'boss') { out.push([cell.ox + 11 * TS, cell.oy + 5 * TS, k]); continue; }
     let best = null;
     for (let tries = 0; tries < 30; tries++) {
       const s = pool[Math.floor(rng() * pool.length)];
@@ -601,9 +653,16 @@ function placeFoes(list, elite, ex, ey) {
       if (used.every(u => Math.abs(u[0] - s[0]) + Math.abs(u[1] - s[1]) >= 3)) { best = s; break; }
       best = best || s;
     }
-    if (!best) best = [11, 4];
+    if (!best) best = [X + 11, Y + 4];
     used.push(best);
-    const f = makeFoe(k, best[0] * TS + 8, best[1] * TS + 10);
+    out.push([best[0] * TS + 8, best[1] * TS + 10, k]);
+  }
+  return out;
+}
+// Foes let out in the bunny's room (a chest, a pillar), away from where it stands.
+function placeFoes(list, elite, ex, ey) {
+  for (const [x, y, k] of pickSpots(room, list, ex === undefined ? [] : [[ex, ey, 6 * TS]])) {
+    const f = makeFoe(k, x, y);
     if (elite) { f.elite = true; f.hp = f.maxHp = Math.round(f.maxHp * tune.eliteHp); }
     state.foes.push(f);
   }
@@ -653,7 +712,8 @@ function reset() {
   state.heroes = (state.save.ai ? ['bunny', 'fox', 'hedgehog', 'squirrel'] : ['bunny']).map(makeHero);
   computeStats();
   state.heroes[0].hp = state.heroes[0].maxHp;
-  enterCell(CAMP(), null);
+  const camp = CAMP(); world = buildWorld([camp], 1, 1, PALS[0]); state.trail = [];
+  room = camp; placeHeroes(11 * TS, 12 * TS - 2); enterCell(camp);
 }
 const player = () => state.heroes[0];
 
@@ -919,10 +979,24 @@ function updAlly(a, idx, dt) {
       else if (a.kind === 'hedgehog') { a.roll = 0.3; a.rx = dx / d; a.ry = dy / d; a.rollHit = new Set(); }
       else { state.shots.push({ x: a.x, y: a.y - 8, vx: dx / d * 140, vy: dy / d * 140, team: 'hero', dmg: tune.allyDamage, life: 1, kind: 'acorn' }); }
     }
-  } else { // follow the bunny
-    const slot = [[-16, 8], [16, 8], [0, 16]][idx - 1];
-    const tx = P.x + slot[0], ty = P.y + slot[1], d = Math.hypot(tx - a.x, ty - a.y);
-    if (d > 6) { const k = Math.min(1, d / 30); moveBody(a, (tx - a.x) / d * sp * k * dt, (ty - a.y) / d * sp * k * dt); a.moving = true; a.face = tx < a.x ? -1 : 1; }
+  } else { // follow the bunny; out of reach, walk its own path, so the doorways are found
+    const tr = state.trail || [], far = Math.hypot(P.x - a.x, P.y - a.y);
+    let tx, ty, k = 1;
+    if (far > 48 && tr.length > 1) {
+      if (a.ti === undefined || a.ti >= tr.length || Math.hypot(tr[a.ti].x - a.x, tr[a.ti].y - a.y) > 40) {
+        let bi = tr.length - 1, bd2 = 1e9; // the nearest point of the path
+        for (let i = Math.max(0, tr.length - 160); i < tr.length; i++) { const d2 = Math.hypot(tr[i].x - a.x, tr[i].y - a.y); if (d2 < bd2) { bd2 = d2; bi = i; } }
+        a.ti = bi;
+      }
+      while (a.ti < tr.length - 1 && Math.hypot(tr[a.ti].x - a.x, tr[a.ti].y - a.y) < 6) a.ti++;
+      tx = tr[a.ti].x; ty = tr[a.ti].y;
+      if (far > 220) { const pt = tr[Math.max(0, tr.length - 4)]; a.x = pt.x; a.y = pt.y; a.ti = undefined; puff(a.x, a.y - 5, '#fff8e6', 5, 30, 0.3); } // lost: catch up
+    } else {
+      const slot = [[-16, 8], [16, 8], [0, 16]][idx - 1];
+      tx = P.x + slot[0]; ty = P.y + slot[1]; a.ti = undefined; k = Math.min(1, Math.hypot(tx - a.x, ty - a.y) / 30);
+    }
+    const d = Math.hypot(tx - a.x, ty - a.y);
+    if (d > 6 || far > 48) { const dd = d || 1; moveBody(a, (tx - a.x) / dd * sp * k * dt, (ty - a.y) / dd * sp * k * dt); a.moving = true; a.face = tx < a.x ? -1 : 1; }
   }
   if (a.moving) a.walkT += dt;
 }
@@ -1053,7 +1127,10 @@ function roomClear() {
   state.hitstop = Math.max(state.hitstop, tune.clearHitstop); state.shake = Math.max(state.shake, 3);
   SFX.clear(); state.clearT = 1.4;
   events.push({ type: 'clear', floor: state.floor, room: state.cell.kind });
-  if (room.kind === 'boss') { banner('蛾后倒下了！', '寶箱房的門打開了：去領獎', 3); return; }
+  if (room.kind === 'boss') {
+    if (state.map.cells.some(c => c.kind === 'treasure')) banner('蛾后倒下了！', '寶箱房的門打開了：去領獎', 3); else state.winT = 2.5;
+    return;
+  }
   const P = player();
   if (S.carrotHeal && !P.downed && P.hp < P.maxHp) { P.hp = Math.min(P.maxHp, P.hp + S.carrotHeal); num(P.x, P.y - 20, '+' + S.carrotHeal, '#8cc05e'); }
   for (const h of state.heroes) if (h.downed && h.kind !== 'bunny') { h.downed = false; h.hp = 1; }
@@ -1077,8 +1154,8 @@ function roomClear() {
   }
   // Sometimes a cursed chest after a plain fight: a gamble the player may take or leave.
   if (room.kind === 'fight' && !state.firstReward && rng() < tune.chestChance) {
-    const cx = 11 * TS, free = y => !solidAt(cx, y) && !solidAt(cx - 8, y) && !solidAt(cx + 8, y);
-    const y = [7 * TS + 12, 9 * TS + 12, 4 * TS + 12].find(free);
+    const cx = room.ox + 11 * TS, free = y => !solidAt(cx, y) && !solidAt(cx - 8, y) && !solidAt(cx + 8, y);
+    const y = [7 * TS + 12, 9 * TS + 12, 4 * TS + 12].map(v => room.oy + v).find(free);
     if (y) room.chest = state.cell.chest = { x: cx, y, kind: 'cursed', open: false };
   }
 }
@@ -1104,7 +1181,7 @@ function hitPillars(p, s) {
     strikePillar(pl); return;
   }
 }
-function crumble(pl) { pl.gone = true; room.grid[pl.ty * RW + pl.tx] = 0; puff(pl.x, pl.y - 8, '#9490ae', 14, 60, 0.5); puff(pl.x, pl.y - 8, PILLAR_COL[pl.col], 8, 50, 0.4); }
+function crumble(pl) { pl.gone = true; world.grid[pl.ty * world.TW + pl.tx] = 0; puff(pl.x, pl.y - 8, '#9490ae', 14, 60, 0.5); puff(pl.x, pl.y - 8, PILLAR_COL[pl.col], 8, 50, 0.4); }
 function strikePillar(pl) {
   state.shake = Math.max(state.shake, 3); SFX.hit();
   events.push({ type: 'pillar', right: pl.right });
@@ -1297,7 +1374,7 @@ function updateAltarMenu() {
   if (pick === 2 && state.save.coins < tune.passCost) { tone(160, 0.15, 'square', 0.15); return; }
   if (!pick) return;
   if (pick === 2) { state.save.coins -= tune.passCost; writeSave(); }
-  state.hard = pick === 2; state.offered = true; state.altarMenu = false; room.sealed = false;
+  state.hard = pick === 2; state.offered = true; state.altarMenu = false;
   const [ax, ay] = ALTAR; puff(ax, ay - 10, state.hard ? '#a060c0' : '#ffd76b', 24, 70, 0.6);
   SFX.pick(); tone(520, 0.3, 'triangle', 0.2, 1.5);
   banner(state.hard ? '收下了黑燭通行證' : '收下了胡蘿蔔', state.hard ? '困難的塔：怪物更多更硬，獎勵更好' : '一般的塔：門打開了', 2.4);
@@ -1453,31 +1530,40 @@ function drawCampfire(x, y) {
   w.fillStyle = '#ffd76b'; w.fillRect(sx - 1, sy - 12 - (2 - f), 2, 6);
 }
 function drawDoors() {
-  for (const d in state.cell.links) {
-    const [tx, ty] = DOOR_T[d][0], horiz = d === 'n' || d === 's';
-    const sx = tx * TS - state.cam.x, sy = ty * TS - state.cam.y, ww = horiz ? 32 : 16, hh = horiz ? 16 : 32;
-    if (room.keyLock[d]) { // iron, with a keyhole
+  for (const ps of world.passes) {
+    const why = passShut(ps);
+    if (!why && !ps.exit) continue; // an open doorway is just floor
+    const [x0, y0, x1, y1] = ps.box, sx = x0 - state.cam.x, sy = y0 - state.cam.y, ww = x1 - x0, hh = y1 - y0, horiz = ps.d === 'n' || ps.d === 's';
+    if (sx > VW + EX + 4 || sy > VH + 4 || sx + ww < -EX - 4 || sy + hh < -4) continue;
+    if (why === 'key') { // iron, with a keyhole
       w.fillStyle = '#2b1d2f'; w.fillRect(sx, sy, ww, hh);
       w.fillStyle = '#4a4a66'; w.fillRect(sx + 1, sy + 1, ww - 2, hh - 2);
       w.fillStyle = '#737c8e'; for (let i = 0; i < 4; i++) horiz ? w.fillRect(sx + 3 + i * 8, sy + 2, 2, hh - 4) : w.fillRect(sx + 2, sy + 3 + i * 8, ww - 4, 2);
       w.fillStyle = '#ffd76b'; w.fillRect(sx + ww / 2 - 2, sy + hh / 2 - 3, 4, 4); w.fillStyle = '#2b1d2f'; w.fillRect(sx + ww / 2 - 1, sy + hh / 2 - 2, 2, 3);
-    } else if (room.locked || room.sealed) { // barred
-      w.fillStyle = '#5b3a28'; w.fillRect(sx, sy + (horiz ? 2 : 0), ww, horiz ? 14 : hh);
-      w.fillStyle = '#8c5b3b'; for (let i = 0; i < 4; i++) horiz ? w.fillRect(sx + 1 + i * 8, sy + 3, 6, 12) : w.fillRect(sx + 2, sy + 1 + i * 8, 12, 6);
+    } else if (why) { // barred
+      w.fillStyle = '#5b3a28'; w.fillRect(sx, sy, ww, hh);
+      w.fillStyle = '#8c5b3b'; for (let i = 0; i < 4; i++) horiz ? w.fillRect(sx + 1 + i * 8, sy + 1, 6, hh - 2) : w.fillRect(sx + 1, sy + 1 + i * 8, ww - 2, 6);
       w.fillStyle = '#e8434a'; w.fillRect(sx + ww / 2 - 1, sy + hh / 2 - 1, 2, 3);
-    } else {
-      w.fillStyle = '#120c1c'; w.fillRect(sx + (horiz ? 1 : 0), sy + (horiz ? 0 : 1), horiz ? 30 : 16, horiz ? 16 : 30);
-      if (d === 'n') { w.fillStyle = '#3a2a40'; for (let i = 0; i < 3; i++) w.fillRect(sx + 3, sy + 3 + i * 4, 26, 2); }
+    } else { // the camp's way into the tower
+      w.fillStyle = '#120c1c'; w.fillRect(sx + 1, sy, ww - 2, hh);
+      w.fillStyle = '#3a2a40'; for (let i = 0; i < 3; i++) w.fillRect(sx + 3, sy + 3 + i * 4, ww - 6, 2);
       if (Math.floor(state.t * 3) % 2) { w.fillStyle = '#ffd76b'; w.fillRect(sx + ww / 2 - 1, sy + hh / 2 - 1, 2, 2); }
     }
   }
 }
-function drawStairs(x, y) { // stone steps going up, narrower at the top
+function drawSleeper(z) { // a foe asleep in its room, till the bunny walks in
+  const s = SPR[z.kind];
+  shadow(z.x, z.y, z.kind === 'boss' ? 22 : 12);
+  sprAt(s, z.x, z.y, z.flip, false);
+  const ph = Math.floor(state.t * 1.5 + z.x * 0.1) % 3, sx = Math.round(z.x - state.cam.x) + 4 + ph * 2, sy = Math.round(z.y - state.cam.y) - s.h - 4 - ph * 3;
+  w.fillStyle = '#c4c0d8'; w.fillRect(sx, sy, 3, 1); w.fillRect(sx + 1, sy + 1, 1, 1); w.fillRect(sx, sy + 2, 3, 1); // z
+}
+function drawStairs(x, y, locked) { // stone steps going up, narrower at the top
   const cx = Math.round(x - state.cam.x), by = Math.round(y - state.cam.y) + 10;
   for (let i = 0; i < 4; i++) {
     const ww = 26 - i * 4, yy = by - i * 6;
     w.fillStyle = '#2b1d2f'; w.fillRect(cx - ww / 2, yy - 6, ww, 7);
-    w.fillStyle = room.locked ? '#5a566e' : i % 2 ? '#9490ae' : '#c4c0d8'; w.fillRect(cx - ww / 2 + 1, yy - 5, ww - 2, 4);
+    w.fillStyle = locked ? '#5a566e' : i % 2 ? '#9490ae' : '#c4c0d8'; w.fillRect(cx - ww / 2 + 1, yy - 5, ww - 2, 4);
   }
 }
 function drawPillar(pl) {
@@ -1511,12 +1597,14 @@ function lights() { // light sources in world pixels: [x, y, radius]
   }
   for (const s of state.shots) L.push([s.x, s.y, 8]);
   for (const p of room.peds) L.push([p.x, p.y - 10, 26]);
-  if (!room.locked && !room.sealed) for (const d in state.cell.links) if (!room.keyLock[d]) L.push([...DOOR_C[d], 26]);
+  for (const ps of world.passes) if (ps.exit && !passShut(ps)) L.push([ps.cx, ps.cy, 26]);
   if (room.kind === 'camp') L.push([ALTAR[0], ALTAR[1] - 12, state.offered ? 40 : 30]);
-  if (room.kind === 'start' || room.kind === 'treasure') L.push([STATUE[0], STATUE[1] - 10, 44]);
-  if (room.kind === 'stairs' && !room.locked) L.push([11 * TS, 7 * TS, 34]);
-  if (room.pillars) for (const pl of room.pillars) if (!pl.gone) L.push([pl.x, pl.y - 12, pl.lit ? 50 : 22]);
-  if (room.chest && !room.chest.open) L.push([room.chest.x, room.chest.y - 6, 30]);
+  for (const c of world.cells) { // what glows in every room, seen through the doorways
+    if (c.kind === 'start' || c.kind === 'treasure') L.push([c.ox + STATUE[0], c.oy + STATUE[1] - 10, 44]);
+    if (c.kind === 'stairs' && !c.locked) L.push([c.ox + 11 * TS, c.oy + 7 * TS, 34]);
+    if (c.pillars) for (const pl of c.pillars) if (!pl.gone) L.push([pl.x, pl.y - 12, pl.lit ? 50 : 22]);
+    if (c.chest && !c.chest.open) L.push([c.chest.x, c.chest.y - 6, 30]);
+  }
   return L;
 }
 function drawDark() {
@@ -1546,21 +1634,24 @@ function drawWorld() {
   const cam = state.cam, base = { x: cam.x, y: cam.y };
   cam.x += shx; cam.y += shy;
   widenWorld();
-  w.fillStyle = room.pal.top; w.fillRect(-EX, 0, VW + 2 * EX, VH); // beyond the room's walls: more wall, a shade darker
+  w.fillStyle = '#16111f'; w.fillRect(-EX, 0, VW + 2 * EX, VH); // beyond the room's walls: more wall, a shade darker
   w.fillStyle = 'rgba(8,6,20,0.45)'; w.fillRect(-EX, 0, VW + 2 * EX, VH);
-  w.drawImage(room.canvas, -cam.x, -cam.y);
+  w.drawImage(world.canvas, -cam.x, -cam.y);
   drawDoors();
   if (room.kind === 'camp') { drawCampfire(11 * TS, 7 * TS); shadow(ALTAR[0], ALTAR[1], 16); sprAt(SPR.altar, ALTAR[0], ALTAR[1], false, false); }
-  if (room.kind === 'stairs') drawStairs(11 * TS, 7 * TS);
-  if (room.kind === 'start' || room.kind === 'treasure') { shadow(STATUE[0], STATUE[1], 12); sprAt(SPR.statue, STATUE[0], STATUE[1], false, false); }
-  room.peds.forEach(drawPed);
-  if (room.chest && !room.chest.open) {
-    const c = room.chest, b = c.kind === 'mimic' ? 0 : Math.floor(state.t * 3) % 2; // a mimic holds too still
-    shadow(c.x, c.y, 14); sprAt(c.kind === 'cursed' ? SPR.chest : c.kind === 'final' ? SPR.gold : SPR.box, c.x, c.y - b, false, false);
+  for (const cl of world.cells) {
+    if (cl.kind === 'stairs') drawStairs(cl.ox + 11 * TS, cl.oy + 7 * TS, cl.locked);
+    if (cl.kind === 'start' || cl.kind === 'treasure') { shadow(cl.ox + STATUE[0], cl.oy + STATUE[1], 12); sprAt(SPR.statue, cl.ox + STATUE[0], cl.oy + STATUE[1], false, false); }
+    if (cl.chest && !cl.chest.open) {
+      const c = cl.chest, b = c.kind === 'mimic' ? 0 : Math.floor(state.t * 3) % 2; // a mimic holds too still
+      shadow(c.x, c.y, 14); sprAt(c.kind === 'cursed' ? SPR.chest : c.kind === 'final' ? SPR.gold : SPR.box, c.x, c.y - b, false, false);
+    }
   }
+  room.peds.forEach(drawPed);
   for (const c of state.coins) { const s = SPR.coin; w.drawImage(s.img, Math.round(c.x - cam.x - 3), Math.round(c.y - cam.y - 6)); }
   const all = [...state.heroes.map(h => ({ y: h.y, d: () => drawHero(h) })), ...state.foes.filter(f => !f.dead).map(f => ({ y: f.y, d: () => drawFoe(f) })),
-    ...(room.pillars || []).filter(pl => !pl.gone).map(pl => ({ y: pl.y, d: () => drawPillar(pl) }))];
+    ...world.cells.flatMap(c => (c.pillars || []).filter(pl => !pl.gone).map(pl => ({ y: pl.y, d: () => drawPillar(pl) }))),
+    ...world.cells.flatMap(c => (c.sleepers || []).map(z => ({ y: z.y, d: () => drawSleeper(z) })))];
   all.sort((a, b) => a.y - b.y).forEach(o => o.d());
   for (const s of state.shots) {
     const sx = Math.round(s.x - cam.x), sy = Math.round(s.y - cam.y);
@@ -1628,15 +1719,15 @@ function drawHud() {
     if (near) text(cursed ? '會跑出精英敵人 · 打贏才拿得到稀有道具 · 不想賭就直接走' : fin ? '通關的獎勵' : '會跑出怪物 · 清完門才會開', cx, cy - 2, 15, '#fff8e6');
   }
   if (room.kind === 'start' || room.kind === 'treasure') {
-    const [sx, sy] = worldToScreen(STATUE[0], STATUE[1] - 18);
-    const done = room.kind === 'treasure' && state.finalOpen, near = Math.hypot(P.x - STATUE[0], P.y - STATUE[1]) < 26;
+    const [sx, sy] = worldToScreen(room.ox + STATUE[0], room.oy + STATUE[1] - 18);
+    const done = room.kind === 'treasure' && state.finalOpen, near = Math.hypot(P.x - room.ox - STATUE[0], P.y - room.oy - STATUE[1]) < 26;
     text(done && near ? K('E', '互動') + '：摸女神像，回到營火' : '女神像', sx, sy - 30, 18, done ? '#ffd76b' : '#e8d8c0');
   }
-  if (room.kind === 'stairs' && !room.locked) { const [sx, sy] = worldToScreen(11 * TS, 7 * TS - 14); text('樓梯：踩上去往上一層', sx, sy - 24, 18, '#ffd76b'); }
-  for (const d in room.keyLock) if (room.keyLock[d] && Math.hypot(P.x - DOOR_C[d][0], P.y - DOOR_C[d][1]) < 40) {
-    const [sx, sy] = worldToScreen(...DOOR_C[d]);
-    text(state.keys > 0 ? '走過去用鑰匙開門' : '鎖住了：去別的房間找鑰匙', Math.max(160, Math.min(W - 160, sx)), Math.max(150, Math.min(H - 120, sy + (d === 'n' ? 70 : -40))), 18, '#ffd76b');
-  }
+  if (room.kind === 'stairs' && !room.locked) { const [sx, sy] = worldToScreen(room.ox + 11 * TS, room.oy + 7 * TS - 14); text('樓梯：踩上去往上一層', sx, sy - 24, 18, '#ffd76b'); }
+  for (const d in room.pass || {}) { const ps = room.pass[d]; if (passShut(ps) === 'key' && Math.hypot(P.x - ps.cx, P.y - ps.cy) < 56) {
+    const [sx, sy] = worldToScreen(ps.cx, ps.cy);
+    text(state.keys > 0 ? '走過去用鑰匙開門' : '鎖住了：去別的房間找鑰匙', Math.max(160, Math.min(W - 160, sx)), Math.max(150, Math.min(H - 120, sy + (d === 'n' ? 80 : -50))), 18, '#ffd76b');
+  } }
   if (room.kind === 'camp') {
     const [ax, ay] = worldToScreen(ALTAR[0], ALTAR[1] - 18);
     const nearA = Math.hypot(P.x - ALTAR[0], P.y - ALTAR[1]) < 28;
@@ -1779,11 +1870,11 @@ function drawMap() { // the floor so far: rooms seen, the one you are in, the lo
   const cs = 22, gap = 6, mw = M.w * (cs + gap) - gap, mh = M.h * (cs + gap) - gap;
   const ox = W - 24 - mw, oy = state.heroes.length > 1 ? 118 : 24;
   ctx.fillStyle = 'rgba(12,8,22,0.6)'; ctx.fillRect(ox - 8, oy - 8, mw + 16, mh + 16);
-  const known = c => c.visited || Object.values(c.links).some(o => o.visited && !o.off);
+  const known = c => c.visited || (!c.off && Object.values(c.links).some(o => o.visited));
   for (const c of M.cells) {
     if (!known(c)) continue;
     const x = ox + c.x * (cs + gap), y = oy + c.y * (cs + gap);
-    for (const d of ['e', 's']) { const o = c.links[d]; if (o && !o.off && (c.visited || o.visited)) {
+    for (const d of ['e', 's']) { const o = c.links[d]; if (o && (!o.off || o.visited) && (!c.off || c.visited) && (c.visited || o.visited)) {
       ctx.fillStyle = c.keyLock[d] ? '#e8434a' : '#8a7a90';
       if (d === 'e') ctx.fillRect(x + cs, y + cs / 2 - 2, gap, 4); else ctx.fillRect(x + cs / 2 - 2, y + cs, 4, gap);
     } }
@@ -1955,16 +2046,20 @@ const scenes = {
         if (room.chest && !room.chest.open && !room.locked && !state.rewardCards && Math.hypot(P.x - room.chest.x, P.y - room.chest.y) < 22) openChest();
         else if (room.kind === 'camp' && Math.hypot(P.x - 11 * TS, P.y - 7 * TS) < 30) state.campMenu = true;
         else if (room.kind === 'camp' && !state.offered && Math.hypot(P.x - ALTAR[0], P.y - ALTAR[1]) < 28) state.altarMenu = true;
-        else if (room.kind === 'treasure' && state.finalOpen && !state.rewardCards && Math.hypot(P.x - STATUE[0], P.y - STATUE[1]) < 26 && !state.winT) {
+        else if (room.kind === 'treasure' && state.finalOpen && !state.rewardCards && Math.hypot(P.x - room.ox - STATUE[0], P.y - room.oy - STATUE[1]) < 26 && !state.winT) {
           state.winT = 0.8; state.flash = 0.3; SFX.clear(); tone(520, 0.6, 'triangle', 0.25, 1.5);
         }
       }
       // A locked door opens to a key carried up to it.
-      for (const d in room.keyLock) if (room.keyLock[d] && state.keys > 0 && !room.locked && Math.hypot(P.x - DOOR_C[d][0], P.y - DOOR_C[d][1]) < 22) unlockDoor(d);
-      if (!room.locked && !room.sealed && !state.rewardCards && !P.downed && state.roomT > 0.35) {
-        const d = exitDir(P);
-        if (d) { goThrough(d); return; }
-        if (room.kind === 'stairs' && Math.hypot(P.x - 11 * TS, P.y - 7 * TS) < 10) { SFX.door(); state.fadeIn = 0.35; startFloor(state.floor + 1); return; }
+      for (const d in room.pass || {}) { const ps = room.pass[d]; if (passShut(ps) === 'key' && state.keys > 0 && !room.locked && Math.hypot(P.x - ps.cx, P.y - ps.cy) < 30) unlockPass(ps); }
+      // The path the bunny walked: friends follow it through the doorways.
+      const tr = state.trail, lt = tr[tr.length - 1];
+      if (!lt || Math.hypot(lt.x - P.x, lt.y - P.y) > 8) { tr.push({ x: P.x, y: P.y }); if (tr.length > 300) { tr.splice(0, 150); for (const h of state.heroes) if (h.ti !== undefined) h.ti = Math.max(0, h.ti - 150); } }
+      // One map a floor: walking well into another room is entering it.
+      if (state.floor > 0 && !room.locked && !P.downed) { const c = cellAt(P.x, P.y); if (c && c !== room && insideCell(c, P)) enterCell(c); }
+      if (!room.locked && !state.rewardCards && !P.downed) {
+        if (state.floor === 0 && state.offered && P.y < TS + 8 && P.x > 10 * TS && P.x < 12 * TS) { SFX.door(); state.fadeIn = 0.35; state.tip = null; startFloor(1); return; }
+        if (room.kind === 'stairs' && Math.hypot(P.x - room.ox - 11 * TS, P.y - room.oy - 7 * TS) < 10) { SFX.door(); state.fadeIn = 0.35; startFloor(state.floor + 1); return; }
       }
       // Win and loss.
       if (state.winT > 0) { state.winT -= dt; if (state.winT <= 0) { bank(); scene = 'results'; events.push({ type: 'win' }); } }
@@ -1975,8 +2070,8 @@ const scenes = {
       }
       // The camera follows the bunny, in whole pixels.
       const pad = tune.camPad; // past the walls is more wall, so a corner can come out from under the buttons
-      state.cam.x = Math.round(Math.max(-pad, Math.min(RW * TS - VW + pad, P.x - VW / 2)));
-      state.cam.y = Math.round(Math.max(-pad, Math.min(RH * TS - VH + pad, P.y - 8 - VH / 2)));
+      state.cam.x = Math.round(Math.max(-pad, Math.min(world.TW * TS - VW + pad, P.x - VW / 2)));
+      state.cam.y = Math.round(Math.max(-pad, Math.min(world.TH * TS - VH + pad, P.y - 8 - VH / 2)));
     },
     draw() {
       drawWorld();
@@ -2043,7 +2138,7 @@ function drawTouch() {
     text('拖曳移動', sx, 560, 18, 'rgba(255,248,230,0.5)');
   }
   const near = (room.chest && !room.chest.open && !room.locked && Math.hypot(P.x - room.chest.x, P.y - room.chest.y) < 22) || (room.kind === 'camp' && Math.hypot(P.x - 11 * TS, P.y - 7 * TS) < 30)
-    || (room.kind === 'camp' && !state.offered && Math.hypot(P.x - ALTAR[0], P.y - ALTAR[1]) < 28) || (room.kind === 'treasure' && state.finalOpen && Math.hypot(P.x - STATUE[0], P.y - STATUE[1]) < 26);
+    || (room.kind === 'camp' && !state.offered && Math.hypot(P.x - ALTAR[0], P.y - ALTAR[1]) < 28) || (room.kind === 'treasure' && state.finalOpen && Math.hypot(P.x - room.ox - STATUE[0], P.y - room.oy - STATUE[1]) < 26);
   if (touchAim) { // aiming by hand: the finger's knob on the button (no line on the field)
     const dx = touchAim.x - touchAim.x0, dy = touchAim.y - touchAim.y0, d = Math.hypot(dx, dy);
     const k = d > 70 ? 70 / d : 1;
