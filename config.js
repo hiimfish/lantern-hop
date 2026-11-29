@@ -151,8 +151,9 @@ window.CONFIG = {
   costDash:      { value: 30,   min: 1,   max: 200, step: 1 },
 
   // ---- The dungeon: each floor a random grid of rooms ----
-  mapW:          { value: 3,    min: 3,   max: 6,   step: 1 },    // rooms across
-  mapH:          { value: 3,    min: 3,   max: 6,   step: 1 },    // rooms down
+  mapW:          { value: 4,    min: 3,   max: 6,   step: 1 },    // rooms across
+  mapH:          { value: 4,    min: 3,   max: 6,   step: 1 },    // rooms down
+  corridorChance: { value: 0.4, min: 0,   max: 0.8, step: 0.05 }, // chance each new cell is a corridor hall (rooms joined with no hall touch, sharing a doorway)
   mapRooms:      { value: 5,    min: 5,   max: 20,  step: 1 },    // rooms on floor 1
   mapRoomsPerFloor: { value: 1, min: 0,   max: 4,   step: 1 },    // rooms added each floor up
   chestRooms:    { value: 1,    min: 0,   max: 5,   step: 1 },    // treasure chests a floor (besides the key's chest)

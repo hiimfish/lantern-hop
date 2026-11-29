@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="提燈兔">
 <meta name="theme-color" content="#0b0814">
 <!-- The build this page is: "dev" here; tools/deploy-lantern-hop.sh stamps it and version.json in dist/, and update-check.js compares them. -->
-<meta name="build" content="20261129-151400">
+<meta name="build" content="20261129-152316">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="icon" href="assets/icon-192.png">
 <title>提燈兔 Lantern Hop</title>
@@ -479,7 +479,7 @@ const DOOR_T = { n: [[10, 0], [11, 0]], s: [[10, RH - 1], [11, RH - 1]], w: [[0,
 const PILLAR_T = [[6, 5], [15, 5], [6, 9], [15, 9]];
 const PILLAR_COL = ['#e8434a', '#7cc4ea', '#ffd76b', '#8cc05e'], PILLAR_NAME = ['紅', '藍', '黃', '綠'];
 const ROOM_NAME = { camp: '營火 · 塔底', start: '女神像', fight: '怪物房', empty: '空房間', chest: '寶箱房', key: '寶箱房', mimic: '寶箱房',
-  pillar: '機關柱房', stairs: '樓梯', boss: '塔頂 · 王房', treasure: '寶箱房 · 塔頂' };
+  pillar: '機關柱房', stairs: '樓梯', corridor: '通道', boss: '塔頂 · 王房', treasure: '寶箱房 · 塔頂' };
 const CAMP = () => ({ id: 0, x: 0, y: 0, ox: 0, oy: 0, kind: 'camp', links: { n: 'up' }, keyLock: {}, cleared: true, foes: [], tpl: 0, chest: null });
 function foeList(f, extra) {
   const pool = f === 1 ? ['mush', 'mush', 'spit', 'beetle'] : ['mush', 'spit', 'beetle', 'candle', 'beetle'];
@@ -498,23 +498,33 @@ function genTry(f, force) {
   const add = (x, y) => { const c = { x, y, ox: x * SXT * TS, oy: y * SYT * TS, id: f * 100 + cells.length, links: {}, keyLock: {}, kind: 'empty', visited: false, cleared: true, foes: [], chest: null }; cells.push(c); at[x + ',' + y] = c; return c; };
   const free = (x, y) => x >= 0 && y >= 0 && x < GW && y < GH && !at[x + ',' + y];
   const start = add(Math.floor(rng() * GW), GH - 1);
-  while (cells.length < n) {
+  let rooms = 1; // n counts rooms; corridor cells come on top, joining some rooms with a hall of any length
+  while (rooms < n) {
     const open = [];
     for (const c of cells) for (const d in DIRS) { const x = c.x + DIRS[d][0], y = c.y + DIRS[d][1]; if (free(x, y)) open.push([c, d, x, y]); }
     if (!open.length) break;
     const [c, d, x, y] = open[Math.floor(rng() * open.length)];
     const nc = add(x, y); c.links[d] = nc; nc.links[OPP[d]] = c; nc.pdir = OPP[d];
+    if (rng() < tune.corridorChance) nc.kind = 'corridor'; else rooms++;
   }
+  for (let cut = true; cut;) { // a corridor going nowhere is filled back in
+    cut = false;
+    for (const c of cells) if (c.kind === 'corridor' && !c.gone && Object.keys(c.links).length <= 1) {
+      for (const d in c.links) delete c.links[d].links[OPP[d]];
+      c.links = {}; c.gone = true; delete at[c.x + ',' + c.y]; cut = true;
+    }
+  }
+  for (let k = cells.length - 1; k >= 0; k--) if (cells[k].gone) cells.splice(k, 1);
   start.depth = 0; const q = [start];
   while (q.length) { const c = q.shift(); for (const d in c.links) { const o = c.links[d]; if (o.depth === undefined) { o.depth = c.depth + 1; q.push(o); } } }
-  const byDepth = cells.filter(c => c !== start && Object.keys(c.links).length === 1).sort((a, b) => b.depth - a.depth);
+  const byDepth = cells.filter(c => c !== start && c.kind !== 'corridor' && Object.keys(c.links).length === 1).sort((a, b) => b.depth - a.depth);
   // On the top floor the queen's room needs a free side for the treasure room behind her.
   const roomBeside = c => ['n', 'e', 'w', 's'].find(d => free(c.x + DIRS[d][0], c.y + DIRS[d][1]));
   const goal = f === 3 && !force ? byDepth.find(roomBeside) : byDepth[0];
   if (!goal) return null;
   start.kind = 'start'; goal.kind = f === 3 ? 'boss' : 'stairs';
   goal.keyLock[goal.pdir] = true; goal.links[goal.pdir].keyLock[OPP[goal.pdir]] = true;
-  const rest = shuffled(cells.filter(c => c !== start && c !== goal));
+  const rest = shuffled(cells.filter(c => c !== start && c !== goal && c.kind !== 'corridor'));
   const leaves = rest.filter(c => Object.keys(c.links).length === 1).sort((a, b) => b.depth - a.depth);
   const keyCell = leaves[0] || rest[0];
   if (keyCell) keyCell.kind = 'key';
@@ -530,6 +540,8 @@ function genTry(f, force) {
     if (c.kind === 'fight' || c.kind === 'stairs') { c.foes = foeList(f, 0); c.cleared = false; }
     if (c.kind === 'boss') { c.foes = ['boss']; c.cleared = false; }
     if (c.kind === 'chest' || c.kind === 'key' || c.kind === 'mimic') c.chest = { x: c.ox + 11 * TS, y: c.oy + 7 * TS + 12, kind: c.kind === 'chest' ? 'treasure' : c.kind, open: false };
+    if (c.kind === 'stairs') { const t = rng() < 0.5 ? 4 : 16; c.stair = { x: c.ox + (t + 1) * TS, y: c.oy + TS }; } // cut into the north wall, off to a side
+    if (c.kind === 'start' && f > 1) { const t = rng() < 0.5 ? 4 : 16; c.down = { x: c.ox + (t + 1) * TS, y: c.oy + TS }; } // the way you came up
     if (c.kind === 'pillar') { const ans = Math.floor(rng() * 4); c.pillars = PILLAR_T.map(([x, y], k) => { const tx = c.x * SXT + x, ty = c.y * SYT + y; return { tx, ty, x: tx * TS + 8, y: ty * TS + 15, col: k, gone: false, lit: false, right: k === ans }; }); }
   }
   if (f === 3 && !force) { // past the queen: the treasure room, through a doorway that opens when she falls
@@ -546,6 +558,13 @@ function buildWorld(cells, cols, rows, pal) {
   for (const c of cells) {
     at[c.x + ',' + c.y] = c; c.pass = {}; c.peds = []; c.locked = false;
     const X = c.x * SXT, Y = c.y * SYT;
+    if (c.kind === 'corridor') { // a hall four tiles wide through the rock
+      const dig = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) grid[(Y + y) * TW + X + x] = 0; };
+      dig(9, 5, 12, 8);
+      if (c.links.n) dig(9, 1, 12, 5); if (c.links.s) dig(9, 8, 12, RH - 2);
+      if (c.links.w) dig(1, 5, 9, 8); if (c.links.e) dig(12, 5, RW - 2, 8);
+      continue;
+    }
     for (let y = 1; y < RH - 1; y++) for (let x = 1; x < RW - 1; x++) grid[(Y + y) * TW + X + x] = 0;
     for (const [x0, y0, ww, hh] of TEMPLATES[c.tpl]) for (let y = y0; y < y0 + hh; y++) for (let x = x0; x < x0 + ww; x++) grid[(Y + y) * TW + X + x] = 1;
   }
@@ -615,7 +634,8 @@ function startFloor(f) {
     c.sleepers = pickSpots(c, c.foes, Object.values(c.pass).map(ps => [ps.cx, ps.cy, 5 * TS])).map(([x, y, k]) => ({ kind: k, x, y, flip: rng() < 0.5 }));
   state.runCoins += state.coins.length;
   state.foes = []; state.shots = []; state.coins = []; state.parts = []; state.rings = []; state.trail = []; state.camF = null;
-  const s = state.map.start; room = s; placeHeroes(s.ox + 11 * TS, s.oy + 10 * TS);
+  const s = state.map.start; room = s;
+  if (s.down) placeHeroes(s.down.x, s.down.y + 26); else placeHeroes(s.ox + 11 * TS, s.oy + 10 * TS);
   banner(`第 ${f} 層`, ['找到鑰匙，打開鎖住的門，門後是往上的樓梯', '蠟燭靈出現了：先打召喚的本體', '最後一層：找到王房鑰匙，蛾后在塔頂等你'][f - 1]);
   enterCell(s);
 }
@@ -1570,12 +1590,16 @@ function drawSleeper(z) { // a foe asleep in its room, till the bunny walks in
   const ph = Math.floor(state.t * 1.5 + z.x * 0.1) % 3, sx = Math.round(z.x - state.cam.x) + 4 + ph * 2, sy = Math.round(z.y - state.cam.y) - s.h - 4 - ph * 3;
   w.fillStyle = '#c4c0d8'; w.fillRect(sx, sy, 3, 1); w.fillRect(sx + 1, sy + 1, 1, 1); w.fillRect(sx, sy + 2, 3, 1); // z
 }
-function drawStairs(x, y, locked) { // stone steps going up, narrower at the top
-  const cx = Math.round(x - state.cam.x), by = Math.round(y - state.cam.y) + 10;
-  for (let i = 0; i < 4; i++) {
-    const ww = 26 - i * 4, yy = by - i * 6;
-    w.fillStyle = '#2b1d2f'; w.fillRect(cx - ww / 2, yy - 6, ww, 7);
-    w.fillStyle = locked ? '#5a566e' : i % 2 ? '#9490ae' : '#c4c0d8'; w.fillRect(cx - ww / 2 + 1, yy - 5, ww - 2, 4);
+function drawStairs(st, locked, up) { // steps cut into the north wall: up into the dark, or the way back down
+  const sx = Math.round(st.x - state.cam.x) - 16, sy = Math.round(st.y - state.cam.y); // st.y: the foot of the wall
+  w.fillStyle = '#2b1d2f'; w.fillRect(sx, sy - 14, 32, 14);
+  w.fillStyle = '#120c1c'; w.fillRect(sx + 3, sy - 12, 26, 12); // the archway
+  w.fillStyle = up ? '#9490ae' : '#5a566e'; w.fillRect(sx + 1, sy - 15, 30, 2);
+  for (let i = 0; i < 4; i++) { // from the floor up into the arch, narrower as they rise
+    const yy = sy + 6 - i * 4, ins = i * 2;
+    w.fillStyle = '#2b1d2f'; w.fillRect(sx + 2 + ins, yy - 1, 28 - ins * 2, 5);
+    w.fillStyle = locked ? '#5a566e' : up ? (i % 2 ? '#9490ae' : '#c4c0d8') : (i % 2 ? '#6a667e' : '#8a86a0');
+    w.fillRect(sx + 3 + ins, yy, 26 - ins * 2, 3);
   }
 }
 function drawPillar(pl) {
@@ -1613,7 +1637,8 @@ function lights() { // light sources in world pixels: [x, y, radius]
   if (room.kind === 'camp') L.push([ALTAR[0], ALTAR[1] - 12, state.offered ? 40 : 30]);
   for (const c of world.cells) { // what glows in every room, seen through the doorways
     if (c.kind === 'start' || c.kind === 'treasure') L.push([c.ox + STATUE[0], c.oy + STATUE[1] - 10, 44]);
-    if (c.kind === 'stairs' && !c.locked) L.push([c.ox + 11 * TS, c.oy + 7 * TS, 34]);
+    if (c.stair && !c.locked) L.push([c.stair.x, c.stair.y + 4, 34]);
+    if (c.down) L.push([c.down.x, c.down.y + 4, 22]);
     if (c.pillars) for (const pl of c.pillars) if (!pl.gone) L.push([pl.x, pl.y - 12, pl.lit ? 50 : 22]);
     if (c.chest && !c.chest.open) L.push([c.chest.x, c.chest.y - 6, 30]);
   }
@@ -1652,7 +1677,8 @@ function drawWorld() {
   drawDoors();
   if (room.kind === 'camp') { drawCampfire(11 * TS, 7 * TS); shadow(ALTAR[0], ALTAR[1], 16); sprAt(SPR.altar, ALTAR[0], ALTAR[1], false, false); }
   for (const cl of world.cells) {
-    if (cl.kind === 'stairs') drawStairs(cl.ox + 11 * TS, cl.oy + 7 * TS, cl.locked);
+    if (cl.stair) drawStairs(cl.stair, cl.locked, true);
+    if (cl.down) drawStairs(cl.down, false, false);
     if (cl.kind === 'start' || cl.kind === 'treasure') { shadow(cl.ox + STATUE[0], cl.oy + STATUE[1], 12); sprAt(SPR.statue, cl.ox + STATUE[0], cl.oy + STATUE[1], false, false); }
     if (cl.chest && !cl.chest.open) {
       const c = cl.chest, b = c.kind === 'mimic' ? 0 : Math.floor(state.t * 3) % 2; // a mimic holds too still
@@ -1735,7 +1761,7 @@ function drawHud() {
     const done = room.kind === 'treasure' && state.finalOpen, near = Math.hypot(P.x - room.ox - STATUE[0], P.y - room.oy - STATUE[1]) < 26;
     text(done && near ? K('E', '互動') + '：摸女神像，回到營火' : '女神像', sx, sy - 30, 18, done ? '#ffd76b' : '#e8d8c0');
   }
-  if (room.kind === 'stairs' && !room.locked) { const [sx, sy] = worldToScreen(room.ox + 11 * TS, room.oy + 7 * TS - 14); text('樓梯：踩上去往上一層', sx, sy - 24, 18, '#ffd76b'); }
+  if (room.stair && !room.locked) { const [sx, sy] = worldToScreen(room.stair.x, room.stair.y + 14); text('樓梯：往上走進去', sx, sy + 40, 18, '#ffd76b'); }
   for (const d in room.pass || {}) { const ps = room.pass[d]; if (passShut(ps) === 'key' && Math.hypot(P.x - ps.cx, P.y - ps.cy) < 56) {
     const [sx, sy] = worldToScreen(ps.cx, ps.cy);
     text(state.keys > 0 ? '走過去用鑰匙開門' : '鎖住了：去別的房間找鑰匙', Math.max(160, Math.min(W - 160, sx)), Math.max(150, Math.min(H - 120, sy + (d === 'n' ? 80 : -50))), 18, '#ffd76b');
@@ -1891,6 +1917,13 @@ function drawMap() { // the floor so far: rooms seen, the one you are in, the lo
       if (d === 'e') ctx.fillRect(x + cs, y + cs / 2 - 2, gap, 4); else ctx.fillRect(x + cs / 2 - 2, y + cs, 4, gap);
     } }
     ctx.fillStyle = c === state.cell ? '#ffd76b' : c.visited ? '#6a5a78' : 'rgba(106,90,120,0.35)';
+    if (c.kind === 'corridor') { // a hall: its middle and an arm to each doorway
+      const h = cs / 2, t = 3;
+      ctx.fillRect(x + h - t, y + h - t, t * 2, t * 2);
+      if (c.links.n) ctx.fillRect(x + h - t, y, t * 2, h); if (c.links.s) ctx.fillRect(x + h - t, y + h, t * 2, h);
+      if (c.links.w) ctx.fillRect(x, y + h - t, h, t * 2); if (c.links.e) ctx.fillRect(x + h, y + h - t, h, t * 2);
+      continue;
+    }
     ctx.fillRect(x, y, cs, cs);
     if (!c.visited) continue;
     const mx2 = x + cs / 2, my2 = y + cs / 2;
@@ -2072,7 +2105,7 @@ const scenes = {
       if (state.floor > 0 && !room.locked && !P.downed) { const c = cellAt(P.x, P.y); if (c && c !== room && insideCell(c, P)) enterCell(c); }
       if (!room.locked && !state.rewardCards && !P.downed) {
         if (state.floor === 0 && state.offered && P.y < TS + 8 && P.x > 10 * TS && P.x < 12 * TS) { SFX.door(); state.fadeIn = 0.35; state.tip = null; startFloor(1); return; }
-        if (room.kind === 'stairs' && Math.hypot(P.x - room.ox - 11 * TS, P.y - room.oy - 7 * TS) < 10) { SFX.door(); state.fadeIn = 0.35; startFloor(state.floor + 1); return; }
+        if (room.stair && Math.abs(P.x - room.stair.x) < 14 && P.y < room.stair.y + 12) { SFX.door(); state.fadeIn = 0.35; startFloor(state.floor + 1); return; }
       }
       // Win and loss.
       if (state.winT > 0) { state.winT -= dt; if (state.winT <= 0) { bank(); scene = 'results'; events.push({ type: 'win' }); } }
