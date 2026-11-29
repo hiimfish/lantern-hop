@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="提燈兔">
 <meta name="theme-color" content="#0b0814">
 <!-- The build this page is: "dev" here; tools/deploy-lantern-hop.sh stamps it and version.json in dist/, and update-check.js compares them. -->
-<meta name="build" content="20261129-145758">
+<meta name="build" content="20261129-150349">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="icon" href="assets/icon-192.png">
 <title>提燈兔 Lantern Hop</title>
@@ -416,14 +416,17 @@ function solidTile(tx, ty) {
   if (!world || tx < 0 || ty < 0 || tx >= world.TW || ty >= world.TH) return true;
   const i = ty * world.TW + tx, v = world.grid[i];
   if (v === 1 || v === 2) return true; // 2: a pillar
-  if (v === 3) return !!passShut(world.door.get(i)); // a doorway
+  if (v === 3) { const ps = world.door.get(i); if (bodyNow && ALLY[bodyNow.kind] && friendsDoor(ps)) return false; return !!passShut(ps); } // a doorway
   return false;
 }
 const solidAt = (x, y) => solidTile(Math.floor(x / TS), Math.floor(y / TS));
+let bodyNow = null; // the body being moved: a friend may pass a sealed room's bars
 function collides(e) {
-  const r = e.r;
-  return solidAt(e.x - r, e.y - r) || solidAt(e.x + r, e.y - r) || solidAt(e.x - r, e.y + r) || solidAt(e.x + r, e.y + r);
+  const r = e.r; bodyNow = e;
+  const hit = solidAt(e.x - r, e.y - r) || solidAt(e.x + r, e.y - r) || solidAt(e.x - r, e.y + r) || solidAt(e.x + r, e.y + r);
+  bodyNow = null; return hit;
 }
+const friendsDoor = ps => !ps.needs && room && room.locked && (ps.a === room || ps.b === room); // bars a friend can lift
 function moveBody(e, dx, dy) { // axis by axis; true when a wall stopped it
   let hitWall = false;
   e.x += dx; if (collides(e)) { e.x -= dx; hitWall = true; if (!dy) slide(e, dx, 'x'); }
@@ -589,21 +592,13 @@ function placeHeroes(sx, sy) {
     h.dash = 0; h.swing = null; h.kx = 0; h.ky = 0; h.ti = undefined;
   });
 }
-function pullAllies(c) { // the doors are about to slam: friends still outside slip in behind the bunny
-  const P = player();
-  state.heroes.forEach((h, k) => {
-    if (k === 0 || insideCell(c, h)) return;
-    h.x = P.x + [0, -10, 10, 0][k]; h.y = P.y + [0, 6, 6, 12][k]; if (collides(h)) { h.x = P.x; h.y = P.y; }
-    h.ti = undefined; puff(h.x, h.y - 5, '#fff8e6', 5, 30, 0.3);
-  });
-}
 // Walking into a room: its sleeping foes wake and its doors slam shut until they fall.
 function enterCell(cell) {
   state.cell = cell; cell.visited = true; room = state.room = cell;
   state.roomT = 0;
   state.runCoins += state.coins.length; state.coins = []; // coins left in the last room are swept up, not flown through walls
   if (!cell.cleared && cell.foes.length) {
-    pullAllies(cell); sealRoom();
+    sealRoom();
     state.foes = (cell.sleepers || []).map(z => { const f = makeFoe(z.kind, z.x, z.y); f.spawn = 0; f.face = z.flip ? -1 : 1; return f; });
     cell.sleepers = [];
     for (const f of state.foes) puff(f.x, f.y - 10, '#fff8e6', 4, 30, 0.3);
@@ -968,7 +963,8 @@ function updAlly(a, idx, dt) {
     if (d < 30) { moveBody(a, (a.x - f.x) / d * sp * dt, (a.y - f.y) / d * sp * dt); a.moving = true; return; }
   }
   let tgt = null, bd = 1e9;
-  for (const f of state.foes) {
+  const shutOut = room.locked && state.floor > 0 && !insideCell(room, a); // outside the sealed room: walk in first
+  if (!shutOut) for (const f of state.foes) {
     if (f.dead || f.spawn > 0) continue;
     const d = Math.hypot(f.x - a.x, f.y - a.y); if (d < bd) { bd = d; tgt = f; }
   }
@@ -1546,7 +1542,9 @@ function drawDoors() {
       w.fillStyle = '#737c8e'; for (let i = 0; i < 4; i++) horiz ? w.fillRect(sx + 3 + i * 8, sy + 2, 2, hh - 4) : w.fillRect(sx + 2, sy + 3 + i * 8, ww - 4, 2);
       w.fillStyle = '#ffd76b'; w.fillRect(sx + ww / 2 - 2, sy + hh / 2 - 3, 4, 4); w.fillStyle = '#2b1d2f'; w.fillRect(sx + ww / 2 - 1, sy + hh / 2 - 2, 2, 3);
     } else if (why) { // barred; the bars of a room just sealed are still dropping
-      const k = room.locked && (ps.a === room || ps.b === room) ? Math.min(1, (state.sealT ?? 1) / 0.22) : 1;
+      const near = friendsDoor(ps) && state.heroes.some((h, n) => n > 0 && !h.downed && h.x > x0 - 10 && h.x < x1 + 10 && h.y > y0 - 10 && h.y < y1 + 10);
+      ps.lift = (ps.lift || 0) + ((near ? 1 : 0) - (ps.lift || 0)) * 0.25; // lifted for a friend walking through
+      const k = (friendsDoor(ps) ? Math.min(1, (state.sealT ?? 1) / 0.22) : 1) * (1 - 0.85 * ps.lift);
       w.save(); w.beginPath(); w.rect(sx, sy, ww, hh); w.clip(); w.translate(0, -(1 - k) * hh);
       w.fillStyle = '#5b3a28'; w.fillRect(sx, sy, ww, hh);
       w.fillStyle = '#8c5b3b'; for (let i = 0; i < 4; i++) horiz ? w.fillRect(sx + 1 + i * 8, sy + 1, 6, hh - 2) : w.fillRect(sx + 1, sy + 1 + i * 8, ww - 2, 6);
@@ -1669,12 +1667,6 @@ function drawWorld() {
   for (const r of state.rings) { w.strokeStyle = `rgba(${r.col || '255,215,107'},${r.t / 0.3})`; w.lineWidth = 2; w.beginPath(); w.arc(r.x - cam.x, r.y - cam.y, r.r, 0, Math.PI * 2); w.stroke(); }
   for (const p of state.parts) { w.fillStyle = p.col; w.globalAlpha = Math.max(0, Math.min(1, p.life / p.max * 1.5)); w.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), p.size, p.size); }
   w.globalAlpha = 1;
-  if (room.locked && state.floor > 0) { // sealed in: outside the room fades away
-    const rx = room.ox - cam.x, ry = room.oy - cam.y;
-    w.fillStyle = 'rgba(8,6,20,0.75)';
-    w.fillRect(-EX, -2, VW + 2 * EX, ry + 2); w.fillRect(-EX, ry + CH, VW + 2 * EX, VH);
-    w.fillRect(-EX, ry, rx + EX, CH); w.fillRect(rx + CW, ry, VW + EX, CH);
-  }
   drawDark();
   for (const f of state.foes) { drawTelegraph(f); drawEyes(f); }
   // Revive rings over the fallen.
