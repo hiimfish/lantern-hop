@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="提燈兔">
 <meta name="theme-color" content="#0b0814">
 <!-- The build this page is: "dev" here; tools/deploy-lantern-hop.sh stamps it and version.json in dist/, and update-check.js compares them. -->
-<meta name="build" content="20261129-142849">
+<meta name="build" content="20261129-143357">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="icon" href="assets/icon-192.png">
 <title>提燈兔 Lantern Hop</title>
@@ -47,7 +47,7 @@ const PIXEL = false;            // the world canvas is pixel-scaled itself; text
 const FONT = '"Microsoft JhengHei","PingFang TC","Noto Sans TC","Noto Sans CJK TC",sans-serif';
 const TITLE = '提燈兔 Lantern Hop';
 const CONTROLS = ['WASD／方向鍵：移動 · 沒有怪物時按住 Shift 奔跑', '滑鼠瞄準 · 左鍵或 J：揮錘（連按三段連擊）', '右鍵或 K 按住：蓄力重砸 · 空白鍵：衝刺',
-  'Tab 或 I：背包（遊戲暫停）· 拖曳擺放 · R 旋轉', 'E：開寶箱 · 獻供品 · 營火升級 · P：暫停 · M：靜音'];
+  'Tab 或 I：背包（遊戲暫停）· 拖曳擺放 · R 旋轉', 'E：開寶箱 · 獻供品 · 營火升級 · P：暫停 · M：靜音 · 標題 G：God 模式'];
 const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // a check may inject one
 const CHEAP = params.get('render') === 'cheap'; // a headless shot or check: 3D draws cheap; players never see it
 let seed;
@@ -633,7 +633,7 @@ function makeFoe(kind, x, y) {
 // ---- Scenes ----------------------------------------------------------------------------
 let scene, state, swingId = 0;
 function loadSave() {
-  const d = { coins: 0, hp: 0, dmg: 0, dash: 0, ai: true };
+  const d = { coins: 0, hp: 0, dmg: 0, dash: 0, ai: true, god: false };
   try { return Object.assign(d, JSON.parse(localStorage.getItem('lanternhop.save') || '{}')); } catch (e) { return d; }
 }
 function writeSave() { try { localStorage.setItem('lanternhop.save', JSON.stringify(state.save)); } catch (e) { /* private mode */ } }
@@ -666,6 +666,7 @@ function puff(x, y, col, n, spd = 40, life = 0.4, size = 1) {
 }
 function num(x, y, v, col = '#fff8e6', big = false) { state.nums.push({ x, y, v, t: 0.7, col, big }); }
 function hurt(h, dmg) {
+  if (state.save.god) return false; // God mode: nobody on the team is hurt
   if (h.downed || h.inv > 0) return false;
   h.hp -= dmg; h.inv = h.kind === 'bunny' ? tune.invuln : 0.5; h.flash = 0.15;
   num(h.x, h.y - 16, dmg, '#ff6070');
@@ -680,6 +681,7 @@ function hurt(h, dmg) {
 }
 function hitFoe(f, dmg, ang, knock, fromHammer, big) {
   if (f.dead) return;
+  if (state.save.god) dmg = Math.max(dmg, tune.godDamage); // God mode: every blow at full power
   f.hp -= dmg; f.flash = 0.1; f.squash = 0.14;
   const kb = f.kind === 'boss' ? 0.15 : f.kind === 'beetle' ? 0.5 : 1;
   f.kx += Math.cos(ang) * knock * kb; f.ky += Math.sin(ang) * knock * kb;
@@ -1598,6 +1600,7 @@ function drawHud() {
   if (state.keys > 0) { ctx.imageSmoothingEnabled = false; ctx.drawImage(SPR.i_key.img, 24, 102, 24, 24); ctx.imageSmoothingEnabled = true; text(`× ${state.keys}`, 56, 115, 20, '#ffd76b', 'left'); }
   const where = state.floor === 0 ? ROOM_NAME.camp : `第 ${state.floor} 層 · ${ROOM_NAME[room.kind]}${state.hard ? ' · 通行證' : ''}`;
   text(where, W / 2, 30, 22, '#fff8e6');
+  if (state.save.god) text('God 模式', W / 2, 58, 16, '#ffd76b');
   state.heroes.slice(1).forEach((a, i) => {
     const y = 28 + i * 30;
     text(`${ALLY[a.kind].name} AI`, W - 120, y, 18, a.downed ? '#9a8aa0' : '#fff8e6', 'right');
@@ -1842,6 +1845,7 @@ const scenes = {
       state.t += dt;
       if (pressed('KeyT')) { state.save.ai = !state.save.ai; writeSave(); SFX.place(); }
       if (mouseClick && mx > W - 420 && my > 220 && my < 262) { state.save.ai = !state.save.ai; writeSave(); SFX.place(); return; }
+      if (pressed('KeyG') || (mouseClick && mx > W - 420 && my > 330 && my < 372)) { state.save.god = !state.save.god; writeSave(); SFX.place(); return; }
       if (pressed('Enter') || pressed('Space') || mouseClick) {
         if (touchMode && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); // Android and iPad; an iPhone ignores it
         reset(); scene = 'play';
@@ -1875,6 +1879,7 @@ const scenes = {
       text(`${K('T', '點這裡')}：AI 夥伴 ${state.save.ai ? '開' : '關'}`, W - 40, 240, 20, state.save.ai ? '#8cc05e' : '#ff8090', 'right');
       text(state.save.ai ? '四人隊伍：你是兔兔' : '一個人闖塔，倒下就結束', W - 40, 274, 18, '#e8d8c0', 'right');
       text('爬上 3 層，打倒暗燭蛾后', W - 40, 308, 18, '#e8d8c0', 'right');
+      text(`${K('G', '點這裡')}：God 模式 ${state.save.god ? '開（無敵、一擊打倒）' : '關'}`, W - 40, 352, 20, state.save.god ? '#ffd76b' : '#9a8aa0', 'right');
       if (IOS && !STANDALONE && !(sfs && sfs.strategy === 'swipe')) { // Safari's bars can't be hidden by a page: the home screen opens it full screen
         ctx.fillStyle = 'rgba(12,8,22,0.8)'; ctx.fillRect(W / 2 - 360, H - 132, 720, 50);
         text('想全螢幕玩：Safari 分享 → 加入主畫面，再從主畫面打開', W / 2, H - 107, 20, '#ffd76b');

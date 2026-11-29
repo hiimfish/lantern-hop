@@ -13,6 +13,8 @@ window.CONFIG = {
   touchFade:     { value: 0.15, min: 0,   max: 1,   step: 0.05 }, // a button's strength while a foe, a spike or a warning is under it
   camPad:        { value: 40,   min: 0,   max: 120, step: 4 },    // px the camera may follow past the room's edge, so corners leave the buttons
 
+  godDamage:     { value: 9999, min: 10,  max: 9999, step: 10 }, // God mode (title, G): the least a blow deals; the team takes no harm
+
   // ---- The bunny ----
   playerSpeed:   { value: 74,   min: 40,  max: 140, step: 2 },    // px/s
   playerHp:      { value: 6,    min: 2,   max: 20,  step: 1 },    // half-hearts (6 = 3 hearts)
