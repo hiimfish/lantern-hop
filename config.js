@@ -148,15 +148,15 @@ window.CONFIG = {
   costDash:      { value: 30,   min: 1,   max: 200, step: 1 },
 
   // ---- The dungeon: each floor a random grid of rooms ----
-  mapW:          { value: 4,    min: 3,   max: 6,   step: 1 },    // rooms across
-  mapH:          { value: 4,    min: 3,   max: 6,   step: 1 },    // rooms down
-  mapRooms:      { value: 9,    min: 5,   max: 20,  step: 1 },    // rooms on floor 1
+  mapW:          { value: 3,    min: 3,   max: 6,   step: 1 },    // rooms across
+  mapH:          { value: 3,    min: 3,   max: 6,   step: 1 },    // rooms down
+  mapRooms:      { value: 5,    min: 5,   max: 20,  step: 1 },    // rooms on floor 1
   mapRoomsPerFloor: { value: 1, min: 0,   max: 4,   step: 1 },    // rooms added each floor up
-  chestRooms:    { value: 2,    min: 0,   max: 5,   step: 1 },    // treasure chests a floor (besides the key's chest)
-  mimicChance:   { value: 0.6,  min: 0,   max: 1,   step: 0.05 }, // chance a floor hides a mimic among its chests
+  chestRooms:    { value: 1,    min: 0,   max: 5,   step: 1 },    // treasure chests a floor (besides the key's chest)
+  mimicChance:   { value: 0.5,  min: 0,   max: 1,   step: 0.05 }, // chance a floor hides a mimic among its chests
   pillarChance:  { value: 0.7,  min: 0,   max: 1,   step: 0.05 }, // chance a floor has a colour-pillar room
-  fightChance:   { value: 0.7,  min: 0,   max: 1,   step: 0.05 }, // chance a remaining room holds foes (else it is empty)
-  foesBase:      { value: 2,    min: 1,   max: 6,   step: 1 },    // foes in a floor-1 room (plus 0-1)
+  fightChance:   { value: 0.5,  min: 0,   max: 1,   step: 0.05 }, // chance a remaining room holds foes (else it is empty)
+  foesBase:      { value: 1,    min: 1,   max: 6,   step: 1 },    // foes in a floor-1 room (plus 0-1)
   foesPerFloor:  { value: 1,    min: 0,   max: 3,   step: 1 },    // foes added each floor up
   chestFoesExtra: { value: 0,   min: -2,  max: 3,   step: 1 },    // foes a chest lets out, beyond a room's count
   treasureCoins: { value: 8,    min: 0,   max: 40,  step: 1 },    // carrot coins from a chest's fight
