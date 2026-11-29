@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="提燈兔">
 <meta name="theme-color" content="#0b0814">
 <!-- The build this page is: "dev" here; tools/deploy-lantern-hop.sh stamps it and version.json in dist/, and update-check.js compares them. -->
-<meta name="build" content="20261129-152605">
+<meta name="build" content="20261129-152857">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="icon" href="assets/icon-192.png">
 <title>提燈兔 Lantern Hop</title>
@@ -420,7 +420,10 @@ function solidTile(tx, ty) {
   if (v === 3) return !!passShut(world.door.get(i)); // a doorway
   return false;
 }
-const solidAt = (x, y) => solidTile(Math.floor(x / TS), Math.floor(y / TS));
+function solidAt(x, y) {
+  if (world) for (const b of world.blocks) if (x >= b[0] && x < b[2] && y >= b[1] && y < b[3]) return true; // the goddess
+  return solidTile(Math.floor(x / TS), Math.floor(y / TS));
+}
 function collides(e) {
   const r = e.r;
   return solidAt(e.x - r, e.y - r) || solidAt(e.x + r, e.y - r) || solidAt(e.x - r, e.y + r) || solidAt(e.x + r, e.y + r);
@@ -546,7 +549,7 @@ function genTry(f, force) {
   }
   if (f === 3 && !force) { // past the queen: the treasure room, through a doorway that opens when she falls
     const d = roomBeside(goal), t = add(goal.x + DIRS[d][0], goal.y + DIRS[d][1]);
-    Object.assign(t, { kind: 'treasure', tpl: 0, off: true, chest: { x: t.ox + 11 * TS + 8, y: t.oy + 10 * TS, kind: 'final', open: false } });
+    Object.assign(t, { kind: 'treasure', tpl: 0, off: true, chest: { x: t.ox + 11 * TS, y: t.oy + 10 * TS + 8, kind: 'final', open: false } });
     goal.links[d] = t; t.links[OPP[d]] = goal;
   }
   return { w: GW, h: GH, cells, start, goal };
@@ -583,8 +586,8 @@ function buildWorld(cells, cols, rows, pal) {
     open(c, d, ps); open(o, OPP[d], ps); c.pass[d] = ps; o.pass[OPP[d]] = ps; wd.passes.push(ps);
   }
   for (const c of cells) if (c.pillars) for (const pl of c.pillars) if (!pl.gone) grid[pl.ty * TW + pl.tx] = 2;
-  for (const c of cells) if (c.kind === 'start' || c.kind === 'treasure') // the goddess is solid stone, 3 x 3 tiles
-    for (let y = 4; y <= 6; y++) for (let x = 10; x <= 12; x++) grid[(c.y * SYT + y) * TW + c.x * SXT + x] = 2;
+  wd.blocks = []; // solid things not on the tile grid: the goddess, 3 tiles across, in the middle of her room
+  for (const c of cells) if (c.kind === 'start' || c.kind === 'treasure') wd.blocks.push([c.ox + 11 * TS - 24, c.oy + 7 * TS - 10, c.ox + 11 * TS + 24, c.oy + 7 * TS + 26]);
   for (const ps of wd.passes) {
     const xs = ps.tiles.map(t => t[0]), ys = ps.tiles.map(t => t[1]);
     ps.box = [Math.min(...xs) * TS, Math.min(...ys) * TS, (Math.max(...xs) + 1) * TS, (Math.max(...ys) + 1) * TS];
@@ -1615,7 +1618,7 @@ function drawPillar(pl) {
   if (pl.lit && Math.floor(state.t * 4) % 2) { w.fillStyle = '#fff8e6'; w.fillRect(sx - 1, sy - 16, 2, 6); }
 }
 const ALTAR = [5 * TS + 8, 5 * TS + 12];
-const STATUE = [11 * TS + 8, 7 * TS]; // the goddess's feet: she stands on tiles 10-12 across, 4-6 down
+const STATUE = [11 * TS, 7 * TS + 26]; // the goddess's feet: she stands in the very middle of her room
 function drawStatue(x, y) { // the goddess, three tiles across: a pedestal, wings, hands together, a halo
   const cx = Math.round(x - state.cam.x), by = Math.round(y - state.cam.y);
   const R = (c, X, Y, ww, hh) => { w.fillStyle = c; w.fillRect(cx + X, by + Y, ww, hh); };
