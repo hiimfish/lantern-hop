@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="提燈兔">
 <meta name="theme-color" content="#0b0814">
 <!-- The build this page is: "dev" here; tools/deploy-lantern-hop.sh stamps it and version.json in dist/, and update-check.js compares them. -->
-<meta name="build" content="20261129-184301">
+<meta name="build" content="20261130-112632">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="icon" href="assets/icon-192.png">
 <title>提燈兔 Lantern Hop</title>
@@ -330,33 +330,272 @@ for (const key in CHEST_LOOK) {
     if (key === 'gold') for (const [x, c] of [[6, '#8e2c34'], [11, '#2c7a52']]) R(c, x, 2, 1, 2);
   });
 }
-const DOLL_W = 24, DOLL_H = 46, DOLL_HAND = 13; // two and a half heads tall (and room above for a hat), so the face has room; the hands hang 13 px above the feet
-// A paper doll, after references/lantern-hop-heroine-mage.jpg. Every part is drawn as its LEFT half and mirrored, so the head
-// always sits square on the shoulders; the mirrored half takes a tone darker (light from the upper left). Parts stack in
-// paintDoll's order; each equipment slot swaps its own part and nothing else. The outline takes a dark shade of what it borders.
-const DOLL_BODY = ['', '', '', '......kkkkkk', '....kkssssss', '...kssssssss', '...kssssssss', '..ksssssssss', '..ksssssssss', '..kssseeeess', '..kssssI*Iss', '..kssssiiiss', '..kssssoooss', '..ksqqssssss', '...ksssssssm', '....kkssssss', '......kkkkss', '.....kksssss', '...kssssssss', '...kssksssss', '...kssksssss', '...kssksssss', '...kssksssss', '...kssksssss', '...kssksssss', '...kssksssss', '...kssksssss', '...kSSksssss', '....kkkksssk', '......ksssk.', '......ksssk.', '......ksssk.', '......ksssk.', '......ksssk.', '......ksssk.', '......ksssk.', '......ksssk.', '......ksssk.', '......ksssk.', '......kkkkk.'];
-const HAIRS = { long: { front: ['.......kkkkk', '.....kkaaahh', '....kaaahhhh', '...kaahhhhhh', '..kahhhhhhhh', '..khhhhhhhhh', '..khhhhhhhhh', '.khhhhhhhhhh', '.khhhkhhhkhh', 'khk.........', 'khk.........', 'khk.........', 'khk.........', 'khk.........', 'khk.........', 'khk.........', 'khk.........', 'khk.........', 'khk.........', 'khk.........', 'khk.........', 'khk.........', 'khk.........', '.k..........'], back: ['', '', '', '', '', '', '', '', '', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', 'kHHh........', '.kkk........'] } };
+// The hero's paper doll, after the art direction doc: a 32 x 48 canvas, 40 px tall with a 17 px head, light from the upper
+// left, four tones a material with shadows leaning blue-purple, and a 1 px outline that takes the colour of what it borders.
+// Three drawn facings (down, up, side; left is the side mirrored), six walk frames, and hair that trails the body a frame.
+const DOLL_W = 32, DOLL_H = 48, DOLL_HAND = 12; // the hands hang 12 px above the feet
+function hexHsl(hex) {
+  const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+function hslHex(h, s, l) {
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return '#' + [r, g, b].map(v => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
+}
+const hueTo = (h, to, deg) => { const d = ((to - h + 540) % 360) - 180; return Math.abs(d) <= deg ? to : (h + Math.sign(d) * deg + 360) % 360; };
+const clamp01 = v => Math.max(0, Math.min(1, v));
+// A material: four tones from light to dark and the outline. Lighter leans warm yellow, darker leans blue-purple and richer.
+function ramp(base, step = 0.2) {
+  const [h, s, l] = hexHsl(base), warm = h > 15 && h < 75 ? 0.4 : 1; // gold shades to amber, not to red
+  const dark = (k, deg, ds) => hslHex(hueTo(h, 265, deg * warm), clamp01(s + ds), l * (1 - k));
+  return { t: [hslHex(hueTo(h, 50, 10), clamp01(s - 0.04), l + (1 - l) * 0.5), base, dark(step, 14, 0.06), dark(step * 2, 26, 0.1)],
+    o: hslHex(hueTo(h, 265, 36 * warm), Math.max(0.22, Math.min(0.6, s * 0.8 + 0.12)), Math.min(0.3, l * 0.42)) };
+}
+const MAT = {
+  skin: { t: ['#fff0e0', '#fdd6ba', '#f4ac98', '#dc7e8a'], o: '#8e4062' },
+  hair: { t: ['#e6ecfc', '#c6d0f2', '#9ca6de', '#787cc4'], o: '#46428c', hi: '#f7faff' },
+  eye: { t: ['#ffffff', '#58b8ff', '#2a5ccc', '#35296a'], o: '#35296a' }, // highlight, light iris, dark iris, lash
+  face: { blush: '#ffa49c', mouth: '#dc6470' },
+  under: ramp('#f4eef8', 0.1),
+  white: ramp('#f3f5fd', 0.1), gold: ramp('#f4c44e'), blue: ramp('#4474ec'), gem: ramp('#7ce8ff', 0.25),
+  green: ramp('#5ec86c'), cream: ramp('#fff0c8', 0.12), leather: ramp('#b46e40'), steel: ramp('#bac8e8', 0.16), red: ramp('#e44c5e'),
+  night: ramp('#575088', 0.18), brown: ramp('#a06e56'), violet: ramp('#8062d8'),
+};
+// The head, 22 wide from x 5 and 15 rows from y 9. a h H X: hair light to dark, W: its highlight band. s S: skin and skin in
+// shade. e: lash, I i: iris dark and light, *: highlight. q: blush, m: mouth, b: brow.
+const HEAD = {
+  d: ['......haaaaaaaah......', '...aaaaaaaaaaaaahhh...', '..aaWWWWWWWWWWaahhhH..', '.aaaWWWWWWWWaaahhhhhH.', 'aaaaaaaaaaahhhhhhhhhHH',
+    'aahhhhhHhhhhhhHhhhhhHH', 'ahhhhHhhhhHHhhhhHhhhHH', 'ahHhSSShHhHHhHhSSShhHH', 'ahHseeeesssssseeeeshHH', 'ahHss*IIssssss*IIsshHH',
+    'ahHssIIissssssIIissHHH', 'ahHssiiissssssiiissHHH', '.hHsqqssssssssssqqsHH.', '..hHssssssmmssssssHH..', '....hHssssssssssHH....'],
+  u: ['......haaaaaaaah......', '...aaaaaaaaaaaaahhh...', '..aaWWWWWWWWWWaahhhH..', '.aaaWWWWWWWWaaahhhhhH.', 'aaaaaaaaaaahhhhhhhhhHH',
+    'aahhhhhHhhhhhhhHhhhhHH', 'ahhhhhhHhhhhhhhHhhhhHH', 'ahhhhhHhhhhhhhhhHhhhHH', 'ahhhhhHhhhhhhhhhHhhhHH', 'ahhhhhHhhhhhhhhhHhhhHH',
+    'ahhhhhHhhhhhhhhhHhhHHH', 'ahhhhhHhhhhhhhhhHhhHHH', '.hhhhhHhhhhhhhhhHhhHH.', '..hhhhHhhhhhhhhhHhHH..', '....hhHhhhhhhhhhHH....'],
+  s: ['......haaaaaaaah......', '...aaaaaaaaaaaaahhh...', '..aaWWWWWWWWWWaahhhH..', '.aaaWWWWWWWWaaahhhhhH.', 'aaaaaaaaaaahhhhhhhhhhH',
+    'aahhhhhhHhhhhhhHhhhhhH', 'ahhhhhhhHhhhhhHhhhhhH.', 'ahhhhhhhhHhhHShhHShSH.', 'ahhhhhhhhHhhHssseeess.', 'ahhhhhhhhHhhHsss*Isss.',
+    'ahhhhhhhhHhhHsssIisss.', 'ahhhhhhhhHhhHsssiisss.', '.hhhhhhhhHhhHssqqssss.', '..hhhhhhhHhHHsssssms..', '....hhhhhHhHssssss....'],
+};
+// The walk: six frames. Down and up: lift is how far a foot is off the floor, arm how far a hand hangs lower. Side: dx is a
+// foot's reach, and the near arm swings against the near leg. bob: the body's rise (-1 is up) on the stride frames.
+const WALK = {
+  f: [{ bob: 0, legs: [[0, 2], [0, 0]], arms: [-1, 1] }, { bob: -1, legs: [[0, 1], [0, 0]], arms: [0, 0] }, { bob: 0, legs: [[0, 0], [0, 0]], arms: [0, 0] },
+    { bob: 0, legs: [[0, 0], [0, 2]], arms: [1, -1] }, { bob: -1, legs: [[0, 0], [0, 1]], arms: [0, 0] }, { bob: 0, legs: [[0, 0], [0, 0]], arms: [0, 0] }],
+  s: [{ bob: 0, legs: [[3, 0], [-3, 0]], arms: [-2, 2] }, { bob: -1, legs: [[1, 0], [-1, 1]], arms: [-1, 1] }, { bob: 0, legs: [[-1, 0], [1, 2]], arms: [0, 0] },
+    { bob: 0, legs: [[-3, 0], [3, 0]], arms: [2, -2] }, { bob: -1, legs: [[-1, 1], [1, 0]], arms: [1, -1] }, { bob: 0, legs: [[1, 2], [-1, 0]], arms: [0, 0] }],
+};
+const STAND = { bob: 0, legs: [[0, 0], [0, 0]], arms: [0, 0] };
+function walkPose(dir, f) { // the hair takes the bob of the frame before, and sways behind a side step
+  const T = dir === 's' ? WALK.s : WALK.f, p = T[f], q = T[(f + 5) % 6];
+  return Object.assign({ hairBob: q.bob, hairDx: dir === 's' ? [0, -1, -1, 0, 1, 0][f] : 0 }, p);
+}
+function dollLayer() {
+  const g = []; for (let y = 0; y < DOLL_H; y++) g.push(new Array(DOLL_W).fill(null));
+  return g;
+}
+const boxCells = (x0, y0, x1, y1) => { const c = []; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) c.push([x, y]); return c; };
+// Fill cells with a material and shade them: the edge toward the light takes the light tone, the far edge the shade.
+function dollFill(L, m, cells, o = {}) {
+  const key = new Set(cells.map(c => c[0] + ',' + c[1])), has = (x, y) => key.has(x + ',' + y), dk = o.dark || 0;
+  for (const [x, y] of cells) {
+    if (y < 0 || y >= DOLL_H || x < 0 || x >= DOLL_W) continue;
+    let k = 1;
+    if (o.flat != null) k = o.flat;
+    else if (!has(x + 1, y) || !has(x, y + 1) || (o.sh === 2 && !has(x + 2, y))) k = 2;
+    else if (!has(x - 1, y) || !has(x, y - 1)) k = 0;
+    L[y][x] = { c: m.t[Math.min(3, k + dk)], m };
+  }
+}
+const dollDot = (L, m, k, x, y, ww = 1, hh = 1) => { for (let j = y; j < y + hh; j++) for (let i = x; i < x + ww; i++) if (L[j] && i >= 0 && i < DOLL_W) L[j][i] = { c: typeof k === 'string' ? k : m.t[k], m }; };
+// Lay a layer over the doll with its outline: the dark outline on the side away from the light, the material's darkest
+// tone on the side toward it.
+function dollStamp(G, L) {
+  const at = (x, y) => (L[y] && L[y][x]) || null;
+  for (let y = 0; y < DOLL_H; y++) for (let x = 0; x < DOLL_W; x++) {
+    if (L[y][x]) { G[y][x] = L[y][x]; continue; }
+    const lit = at(x, y + 1) || at(x + 1, y), far = at(x - 1, y) || at(x, y - 1);
+    if (lit) G[y][x] = { c: lit.m.t[3], m: lit.m, line: 1 };
+    else if (far) G[y][x] = { c: far.m.o, m: far.m, line: 1 };
+  }
+}
+// gear: { head, top, bottom, feet } ids. dir: 'd' down, 'u' up, 's' side (facing right). only: draw the gear alone (an icon).
+function dollGrid(gear, dir, pose, only) {
+  const G = dollLayer(), P = pose || STAND, bob = P.bob, side = dir === 's', back = dir === 'u';
+  const hb = P.hairBob == null ? bob : P.hairBob, hdx = P.hairDx || 0;
+  const piece = sl => gear[sl] ? GEAR[gear[sl]].look : null, top = piece('top'), bottom = piece('bottom'), feet = piece('feet'), hat = piece('head');
+  const M = MAT, body = !only;
+  const hairBack = () => { // the long hair down the back
+    const L = dollLayer(), c = [];
+    if (side) for (let y = 22; y <= 38; y++) { const sw = y > 30 ? hdx : 0; for (let x = (y > 36 ? 8 : y > 33 ? 7 : 6) + sw; x <= (y > 36 ? 11 : 12) + sw; x++) c.push([x, y + hb]); }
+    else for (let y = 20; y <= 39; y++) for (let x = (y > 37 ? 8 : y > 34 ? 7 : 6); x <= (y > 37 ? 23 : y > 34 ? 24 : 25); x++) c.push([x, y + hb]);
+    dollFill(L, M.hair, c, { dark: 1, sh: 2 });
+    dollStamp(G, L);
+  };
+  const leg = (i, x0, far) => { // one leg with what it wears; i: 0 the left (or near) leg
+    const L = dollLayer(), [dx, lift] = P.legs[i], foot = 46 - lift, dk = far ? 1 : 0;
+    const lean = y => side ? Math.round(dx * (y - 37) / 9) : 0; // a striding leg slants from the hip
+    const row = (m, y, o) => dollFill(L, m, boxCells(x0 + lean(y), y, x0 + lean(y) + 3, y), Object.assign({ dark: dk }, o));
+    for (let y = 36; y <= foot; y++) {
+      if (feet && foot - y < feet.h) row(feet.m, y);
+      else if (bottom && y - 38 < bottom.len) row(bottom.m, y);
+      else if (body) row(M.skin, y, { flat: far ? 2 : 1 });
+    }
+    if (feet) {
+      const fx = x0 + lean(foot);
+      if (side) dollDot(L, feet.m, 1 + dk, fx + 4, foot); // the toe
+      if (feet.cuff) dollDot(L, feet.cuff, 1 + dk, x0 + lean(foot - feet.h + 1), foot - feet.h + 1, 4, 1);
+    }
+    dollStamp(G, L);
+  };
+  const torso = () => {
+    const L = dollLayer(), x0 = side ? 12 : 11, x1 = side ? 19 : 20;
+    const shape = [];
+    for (let y = 25; y <= 37; y++) for (let x = x0 + (y === 25 ? 1 : 0); x <= x1 - (y === 25 ? 1 : 0); x++) shape.push([x, y + bob]);
+    if (body) { dollFill(L, M.under, shape, { sh: 2 }); dollDot(L, M.skin, 2, side ? 15 : 14, 24 + bob, side ? 3 : 4, 2); }
+    if (top) {
+      const C = top.m, T = top.trim, A = top.accent;
+      dollFill(L, C, shape, { sh: 2 });
+      if (top.kind === 'robe') {
+        const sk = [];
+        for (let y = 38; y <= 42; y++) for (let x = x0 - (y > 39 ? 2 : 1); x <= x1 + (y > 39 ? 2 : 1); x++) {
+          if (dir === 'd' && y >= 39 && (x === 15 || x === 16)) continue; // the slit at the front
+          sk.push([x, y + bob]);
+        }
+        dollFill(L, C, sk, { sh: 2 });
+        for (const [x, y] of sk) if (y === 42 + bob) dollDot(L, T, x > 17 ? 2 : 1, x, y); // the gold hem
+        if (dir === 'd') { dollDot(L, T, 1, 14, 39 + bob, 1, 4); dollDot(L, T, 2, 17, 39 + bob, 1, 4); }
+        if (dir === 'd') { dollDot(L, A, 1, 14, 26 + bob, 4, 1); dollDot(L, A, 2, 15, 27 + bob, 2, 2); dollDot(L, T, 0, 15, 29 + bob, 2, 1); dollDot(L, M.gem, 1, 15, 30 + bob, 2, 2); dollDot(L, M.gem, 0, 15, 30 + bob); }
+        else if (side) { dollDot(L, A, 1, 17, 26 + bob, 3, 1); dollDot(L, T, 1, 19, 27 + bob, 1, 10); }
+        else dollDot(L, A, 2, 13, 26 + bob, 6, 1);
+        dollDot(L, T, 1, x0, 34 + bob, x1 - x0 + 1, 1); dollDot(L, T, 2, x1 - 1, 34 + bob, 2, 1); // the sash
+      } else if (top.kind === 'tunic') {
+        dollFill(L, C, boxCells(x0 - 1, 38 + bob, x1 + 1, 39 + bob), { sh: 2 });
+        dollDot(L, T, 1, x0, 34 + bob, x1 - x0 + 1, 1); dollDot(L, T, 2, x1 - 1, 34 + bob, 2, 1); // the belt
+        if (dir === 'd') { dollDot(L, M.gold, 1, 15, 34 + bob, 2, 1); dollDot(L, A, 1, 13, 25 + bob, 6, 1); dollDot(L, A, 1, 14, 26 + bob, 4, 1); dollDot(L, M.skin, 1, 15, 26 + bob, 2, 1); }
+        else if (side) { dollDot(L, A, 1, 16, 25 + bob, 3, 2); dollDot(L, M.gold, 1, 19, 34 + bob); }
+        else dollDot(L, A, 1, 13, 25 + bob, 6, 1);
+      } else if (top.kind === 'plate') {
+        const sk = [];
+        for (let y = 36; y <= 40; y++) for (let x = x0 - (y > 37 ? 1 : 0); x <= x1 + (y > 37 ? 1 : 0); x++) sk.push([x, y + bob]);
+        dollFill(L, A, sk, { sh: 2 });
+        dollDot(L, T, 1, x0, 35 + bob, x1 - x0 + 1, 1); if (dir === 'd') dollDot(L, M.gold, 1, 15, 35 + bob, 2, 1);
+        if (!side) { dollDot(L, C, 0, 12, 27 + bob, 3, 2); dollDot(L, C, 3, 15, 28 + bob, 2, 5); dollDot(L, C, 2, 12, 32 + bob, 8, 1); }
+        else { dollDot(L, C, 0, 13, 27 + bob, 3, 2); dollDot(L, C, 2, 13, 32 + bob, 6, 1); }
+      }
+    }
+    dollStamp(G, L);
+  };
+  const arm = (i, far) => { // i: 0 the left (or near) arm
+    const L = dollLayer(), d = P.arms[i], dk = far ? 1 : 0;
+    const sleeve = top ? top.sleeve : 0, wide = top && top.wide; // sleeve: rows of arm it covers
+    if (side) {
+      for (let r = 0; r <= 10; r++) {
+        const y = 26 + r + bob, x = 14 + Math.round(d * r / 8);
+        const m = r >= 8 ? M.skin : (top && r < sleeve) ? top.m : M.skin;
+        if (!body && m === M.skin) continue;
+        const w0 = wide && r >= 4 && r < sleeve ? 1 : 0;
+        dollFill(L, m, boxCells(x - w0, y, x + 2 + w0, y), { dark: dk });
+        if (wide && r === sleeve - 1) dollDot(L, top.trim, 1 + dk, x - w0, y, 3 + w0 * 2, 1);
+      }
+      if (top && top.pad && !far) dollFill(L, top.pad, boxCells(13, 25 + bob, 17, 27 + bob), {});
+    } else {
+      const x0 = i === 0 ? 8 : 21, out = i === 0 ? -1 : 1;
+      for (let r = 0; r <= 10; r++) {
+        const y = 26 + r + bob + (r > 5 ? d : 0);
+        const m = r >= 8 ? M.skin : (top && r < sleeve) ? top.m : M.skin;
+        if (!body && m === M.skin) continue;
+        const w0 = wide && r >= 4 && r < sleeve ? 1 : 0;
+        dollFill(L, m, boxCells(x0 + (out < 0 ? -w0 : 0), y, x0 + 2 + (out > 0 ? w0 : 0), y), {});
+        if (wide && r === sleeve - 1) dollDot(L, top.trim, i ? 2 : 1, x0 + (out < 0 ? -w0 : 0), y, 3 + w0, 1);
+      }
+      if (top && top.pad) dollFill(L, top.pad, boxCells(x0 + (out < 0 ? -1 : 0), 25 + bob, x0 + 2 + (out > 0 ? 1 : 0), 27 + bob), {});
+    }
+    dollStamp(G, L);
+  };
+  const locks = () => { // the locks that fall in front of the shoulders
+    const L = dollLayer(), c = [];
+    for (let y = 24; y <= 33; y++) for (const x0 of [5, 24]) for (let x = x0; x <= x0 + 2; x++) {
+      if (y > 31 && (x0 === 5 ? x < 6 + (y - 32) : x > 25 - (y - 32))) continue;
+      c.push([x, y + hb]);
+    }
+    dollFill(L, M.hair, c, {});
+    dollStamp(G, L);
+  };
+  const head = () => {
+    const L = dollLayer(), rows = HEAD[dir], H = M.hair, E = M.eye;
+    const ink = { a: [H, 0], h: [H, 1], H: [H, 2], X: [H, 3], W: [H, H.hi], s: [M.skin, 1], S: [M.skin, 2], e: [E, 3], I: [E, 2], i: [E, 1], '*': [E, 0],
+      q: [M.skin, M.face.blush], m: [M.skin, M.face.mouth], b: [H, 3] };
+    if (back) { // seen from behind, the long hair is one piece with the head
+      const c = [], inset = y => y > 38 ? 5 : y > 37 ? 3 : y > 35 ? 2 : y > 30 ? 1 : 0;
+      for (let y = 20; y <= 39; y++) for (const dy of y < 28 ? [bob] : [bob, hb]) for (let x = 8 + inset(y); x <= 23 - inset(y); x++) c.push([x, y + dy]);
+      dollFill(L, H, c, { sh: 2 });
+      for (const x of [11, 16, 21]) for (let y = 24; y <= 36; y++) dollDot(L, H, 2, x, y + hb); // strands
+    }
+    rows.forEach((row, r) => { for (let i = 0; i < row.length; i++) {
+      let ch = row[i]; if (ch === '.') continue;
+      if (P.blink && 'eIi*'.includes(ch)) ch = r === 10 ? 'e' : 's';
+      dollDot(L, ink[ch][0], ink[ch][1], 5 + i, 9 + r + bob);
+    } });
+    dollStamp(G, L);
+  };
+  const hatLayer = () => {
+    const L = dollLayer(), y = bob, m = hat.m, t = hat.trim;
+    if (hat.kind === 'witch') {
+      const cone = [[14, 15], [14, 16], [13, 16], [13, 17], [12, 18], [12, 19], [11, 20], [10, 21], [9, 22], [8, 23]], c = [];
+      const lean = side ? -1 : 1;
+      cone.forEach(([a, b], r) => { const sh = r < 3 ? (3 - r) * lean : 0; for (let x = a + sh; x <= b + sh; x++) c.push([x, 1 + r + y]); });
+      dollFill(L, m, c, { sh: 2 });
+      dollFill(L, m, boxCells(3, 11 + y, 28, 12 + y), { sh: 2 });
+      dollDot(L, t, 1, 8, 10 + y, 16, 1); dollDot(L, t, 2, 20, 10 + y, 4, 1);
+      if (dir === 'd') dollDot(L, M.gem, 1, 15, 10 + y, 2, 1); else if (side) dollDot(L, M.gem, 1, 22, 10 + y, 2, 1);
+    } else if (hat.kind === 'circlet') {
+      dollDot(L, m, 1, 5, 14 + y, 22, 1); dollDot(L, m, 0, 5, 14 + y, 8, 1); dollDot(L, m, 2, 22, 14 + y, 5, 1);
+      if (dir === 'd') { dollDot(L, M.gem, 1, 15, 13 + y, 2, 2); dollDot(L, M.gem, 0, 15, 13 + y); }
+      else if (side) { dollDot(L, M.gem, 1, 24, 13 + y, 2, 2); dollDot(L, M.gem, 0, 24, 13 + y); }
+    } else if (hat.kind === 'helm') {
+      const c = [];
+      HEAD[dir].slice(0, 7).forEach((row, r) => { for (let i = 0; i < row.length; i++) if (row[i] !== '.') c.push([5 + i, 9 + r + y]); });
+      for (let r = 7; r < 12; r++) for (const x of side ? [5, 6, 7, 8, 9] : [5, 6, 7, 24, 25, 26]) c.push([x, 9 + r + y]);
+      if (back) for (let r = 7; r < 11; r++) for (let x = 8; x <= 23; x++) c.push([x, 9 + r + y]);
+      dollFill(L, m, c, { sh: 2 });
+      dollDot(L, m, 3, 5, 15 + y, side ? 21 : 22, 1); dollDot(L, m, 0, 8, 11 + y, 6, 1);
+      if (dir === 'd') dollDot(L, m, 2, 15, 16 + y, 2, 3); // the nose guard
+      dollDot(L, t, 1, 14, 7 + y, 4, 1); dollDot(L, t, 2, 15, 5 + y, 3, 2); // a plume
+    }
+    dollStamp(G, L);
+  };
+  if (side) {
+    if (body) hairBack();
+    arm(1, true); leg(1, 14, true); leg(0, 14, false); torso(); arm(0, false);
+    if (body) head();
+  } else {
+    if (body && !back) hairBack();
+    leg(0, 11, false); leg(1, 17, false); torso(); arm(0, false); arm(1, false);
+    if (body) { if (!back) locks(); head(); }
+  }
+  if (hat) hatLayer();
+  return G;
+}
 // The equipment: five slots, each changes a part of the doll and adds to the numbers. stats: how many steps of the matching
 // tune.gear* value it adds (hp: hearts, mana, regen: mana a second, speed and spell: fractions, guard: chance to shrug off a hit, dmg).
-// A part is rows of its left half from the doll's row y0 (a hat may rise above the head); hides: hair rows a hat covers.
+// look: how the piece is drawn on the doll, in every facing: its materials, and how far a sleeve, a trouser leg or a boot reaches.
 const SLOTS = [['head', '頭'], ['top', '上衣'], ['bottom', '下著'], ['feet', '腳'], ['weapon', '武器']];
 const STARTER = { head: null, top: 'robe', bottom: 'shorts', feet: 'heels', weapon: 'crystal' };
 const GEAR = {
-  witchhat: { slot: 'head', name: '魔女帽', stats: { mana: 1, spell: 1 }, part: { y0: -6, rows: ['...........k', '..........kM', '.........kMZ', '.........kMZ', '........kMZZ', '........kMZZ', '.......kMZZZ', '.......kMZZZ', '......kggggg', 'kMMMMMMZZZZZ', '.kkkkkkkkkkk'], hides: 3 },
-    pal: { M: '#6a5a9a', Z: '#463a72', Y: '#2c2250', y: '#fff2a8', g: '#e4bc4c', G: '#aa822c', d: '#6a4a1a' } },
-  circlet: { slot: 'head', name: '銀頭冠', stats: { regen: 2 }, part: { y0: 5, rows: ['..kygggggggc', '..........kn'] }, pal: { y: '#fff2a8', g: '#e4bc4c', G: '#aa822c', d: '#6a4a1a', c: '#a8ecff', n: '#2a7ae0' } },
-  helm: { slot: 'head', name: '鐵頭盔', stats: { hp: 1, guard: 1 }, part: { y0: 0, rows: ['.......kkkkk', '.....kkJJJLL', '....kJJJLLLL', '...kJJLLLLLL', '..kJLLLLLLLL', '..kJLLLLLLLL', '..kLOOOOOOOO', '..kLk.......', '..kLk.......', '..kLk.......', '..kkk.......'], hides: 7 }, pal: { J: '#d8dee8', L: '#9aa2b4', O: '#5e6678' } },
-  robe: { slot: 'top', name: '見習法袍', stats: {}, part: { y0: 0, rows: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '...kyygkwwwb', '..kygggGkwwb', '..kdGGGkwwwB', '..kWwwrkwwgb', '..kWwwrkwwgb', '..kWwwrkwwgc', '..kWwwrkwwgn', '.kWwwwrkwwgg', '.kWwwwrkwwgw', '.kbbBBBkwwgw', '......kwwrgw', '..kWwrk...gw', '..kWwrk...gw', '..kWwrk...gw', '..kWwrk...gw', '..kWwrk...gw', '..kWwrk...gw', '..kwrRk...gw', '..kggGk...gg', '..kkkkk...kk'] },
-    pal: { W: '#ffffff', w: '#eef0f5', r: '#cdd2de', R: '#9ea4b8', y: '#fff2a8', g: '#e4bc4c', G: '#aa822c', d: '#6a4a1a', b: '#3a5ad8', B: '#22348a', c: '#a8ecff', n: '#2a7ae0' } },
-  tunic: { slot: 'top', name: '冒險者外衣', stats: { speed: 1 }, part: { y0: 0, rows: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '.....kkvvvuu', '...kvvvvvvvu', '...kvvkvvvvv', '...kvvkvvvvv', '...kvvkvvvvv', '...kkkkvvvvv', '......ktttty', '......kvvvvv', '......kvvvvv', '......kvvvvv', '......kvvvvv', '......kvvVVV', '......kkkkkk'] },
-    pal: { v: '#5a8a58', V: '#3a5e40', u: '#eee4cc', t: '#6a4428', T: '#44281a', y: '#e8c860' } },
-  plate: { slot: 'top', name: '鐵胸甲', stats: { hp: 1, guard: 1 }, part: { y0: 0, rows: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '...kJJJkJJJL', '..kJJLLOkJJL', '..kOOOOkJJLL', '...kAAkJJLLL', '...kAAkJJLLL', '...kAAkJLLLL', '...kAAktttty', '...kAEkJLLLL', '...kAEkLLLOO', '...kkkkAAAAA', '......kAAAAA', '......kAEEEE', '......kkkkkk'] },
-    pal: { J: '#d8dee8', L: '#9aa2b4', O: '#5e6678', A: '#a8323e', E: '#6e1e2a', t: '#5a3a24', T: '#3a2416', y: '#e8c860' } },
-  shorts: { slot: 'bottom', name: '黑色短褲', stats: {}, part: { y0: 0, rows: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '......kxxxk.', '......kxxxk.'] }, pal: { x: '#2a2630' } },
-  trousers: { slot: 'bottom', name: '皮褲', stats: { hp: 1 }, part: { y0: 0, rows: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '......kpppk.', '......kpppk.', '......kpppk.', '......kpppk.', '......kpppk.', '......kpppk.', '......kpppk.', '......kpppk.'] }, pal: { p: '#5a4a44', P: '#3a302c' } },
-  heels: { slot: 'feet', name: '金色高跟鞋', stats: {}, part: { y0: 0, rows: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '......kyggk.', '......kgggk.', '......kkkkk.'] }, pal: { y: '#fff2a8', g: '#e4bc4c', G: '#aa822c', d: '#6a4a1a' } },
-  boots: { slot: 'feet', name: '皮靴', stats: { speed: 1 }, part: { y0: 0, rows: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '......kfffk.', '......kfffk.', '......kfffk.', '......kfffkk', '......kkkkkk'] }, pal: { f: '#7a5238', F: '#4a3020' } },
-  ironboots: { slot: 'feet', name: '鐵靴', stats: { guard: 1 }, part: { y0: 0, rows: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '......kJJLk.', '......kJJLk.', '......kJJLk.', '......kJLLk.', '......kLLOOk', '......kkkkkk'] }, pal: { J: '#d8dee8', L: '#9aa2b4', O: '#5e6678' } },
+  witchhat: { slot: 'head', name: '魔女帽', stats: { mana: 1, spell: 1 }, look: { kind: 'witch', m: MAT.violet, trim: MAT.gold } },
+  circlet: { slot: 'head', name: '銀頭冠', stats: { regen: 2 }, look: { kind: 'circlet', m: MAT.gold } },
+  helm: { slot: 'head', name: '鐵頭盔', stats: { hp: 1, guard: 1 }, look: { kind: 'helm', m: MAT.steel, trim: MAT.red } },
+  robe: { slot: 'top', name: '見習法袍', stats: {}, look: { kind: 'robe', m: MAT.white, trim: MAT.gold, accent: MAT.blue, sleeve: 8, wide: true, pad: MAT.gold } },
+  tunic: { slot: 'top', name: '冒險者外衣', stats: { speed: 1 }, look: { kind: 'tunic', m: MAT.green, trim: MAT.leather, accent: MAT.cream, sleeve: 3 } },
+  plate: { slot: 'top', name: '鐵胸甲', stats: { hp: 1, guard: 1 }, look: { kind: 'plate', m: MAT.steel, trim: MAT.leather, accent: MAT.red, sleeve: 6, pad: MAT.steel } },
+  shorts: { slot: 'bottom', name: '黑色短褲', stats: {}, look: { m: MAT.night, len: 2 } },
+  trousers: { slot: 'bottom', name: '皮褲', stats: { hp: 1 }, look: { m: MAT.brown, len: 9 } },
+  heels: { slot: 'feet', name: '金色高跟鞋', stats: {}, look: { m: MAT.gold, h: 2 } },
+  boots: { slot: 'feet', name: '皮靴', stats: { speed: 1 }, look: { m: MAT.leather, h: 5, cuff: MAT.cream } },
+  ironboots: { slot: 'feet', name: '鐵靴', stats: { guard: 1 }, look: { m: MAT.steel, h: 6 } },
   crystal: { slot: 'weapon', name: '水晶法杖', stats: {}, staff: { c: '#c8f4ff', n: '#2a7ae0', g: '#e4bc4c', G: '#aa822c', y: '#fff2a8', p: '#d4d8e0', P: '#8a8e9c' } },
   oak: { slot: 'weapon', name: '橡木法杖', stats: { dmg: 1 }, staff: { c: '#c8f0a0', n: '#3e8a3a', g: '#8a5a32', G: '#5a3820', y: '#b88a52', p: '#9a6a40', P: '#5e3e22' } },
   moon: { slot: 'weapon', name: '月光法杖', stats: { spell: 1, regen: 1 }, staff: { c: '#f0d8ff', n: '#8a4ad8', g: '#dfe3ec', G: '#9aa2b4', y: '#ffffff', p: '#eef0f5', P: '#9ea4b8' } },
@@ -366,59 +605,14 @@ const STAT_TEXT = { hp: n => `血量 +${n * tune.gearHp}`, mana: n => `魔力 +$
   spell: n => `法術 +${Math.round(n * tune.gearSpell * 100)}%`, dmg: n => `傷害 +${n * tune.gearDamage}` };
 const gearText = id => Object.entries(GEAR[id].stats).map(([k, n]) => STAT_TEXT[k](n)).join(' · ') || '沒有加成';
 const slotName = slot => SLOTS.find(t => t[0] === slot)[1];
-const DOLL_DARK = { a: 'h', h: 'H', H: 'X', W: 'w', w: 'r', r: 'R', y: 'g', g: 'G', G: 'd', b: 'B', c: 'n', v: 'V', t: 'T', p: 'P', f: 'F', J: 'L', L: 'O', M: 'Z', Z: 'Y', A: 'E' };
-const LOOK = { skin: ['#fde6d6', '#ecc2ac'], lash: '#2a1e34', iris: ['#1f4fa8', '#2f7ae0', '#8ad4ff'], blush: '#f6aaa2', mouth: '#d07a78',
-  hair: ['#ffffff', '#dfe3ec', '#aeb4c6', '#7c8298'], hairStyle: 'long' };
-function mirrorHalf(rows, edge) { // left half + the right half, a tone darker
-  return rows.map(r => {
-    if (!r) return '';
-    let right = '';
-    for (let i = r.length - 1, x = r.length; i >= 0; i--, x++) { const ch = r[i]; right += ch === 's' && x >= edge ? 'S' : (DOLL_DARK[ch] || ch); }
-    return r + right;
-  });
-}
-const stepRows = (rows, from) => rows.map((r, y) => r && y >= from ? r.slice(1) + '.' : r); // the step: each leg one pixel out
-const DOLL_TOP = 6; // rows above the head, for a tall hat
-function paintParts(look, parts, pal, walk) { // parts: { y0, rows, from } stacked in order; rows above 'from' are left out
-  const col = Object.assign({ s: look.skin[0], S: look.skin[1], e: look.lash, I: look.iris[0], i: look.iris[1], o: look.iris[2], '*': '#ffffff',
-    q: look.blush, m: look.mouth, a: look.hair[0], h: look.hair[1], H: look.hair[2], X: look.hair[3] }, pal);
-  const grid = [];
-  for (let y = 0; y < DOLL_H; y++) grid.push(new Array(DOLL_W).fill('.'));
-  for (const p of parts) {
-    const half = mirrorHalf(walk ? stepRows(p.rows, 28 - p.y0) : p.rows, 20);
-    half.forEach((row, i) => { const y = DOLL_TOP + p.y0 + i; if (y < (p.from || 0) || !grid[y]) return; for (let x = 0; x < row.length; x++) if (row[x] !== '.') grid[y][x] = row[x]; });
-  }
-  const at = (x, y) => (grid[y] && grid[y][x]) || '.';
-  return paintSprite(DOLL_W, DOLL_H, R => {
-    for (let y = 0; y < DOLL_H; y++) for (let x = 0; x < DOLL_W; x++) {
-      const ch = grid[y][x];
-      if (ch === '.') continue;
-      if (ch !== 'k') { R(col[ch], x, y); continue; }
-      const near = [at(x, y - 1), at(x - 1, y), at(x + 1, y), at(x, y + 1)];
-      const fill = near.find(n => n !== '.' && n !== 'k' && !'eIio*qmcny'.includes(n)); // not the eyes, mouth or gems
-      R(fill ? shade(col[fill], near.includes('.') ? 0.3 : 0.45) : '#21161f', x, y);
-    }
-  });
-}
-function paintDoll(look, gear, walk) { // the body, the hair and whatever is worn in each slot
-  const hair = HAIRS[look.hairStyle], hat = gear.head && GEAR[gear.head];
-  const worn = id => id ? [GEAR[id].part] : [];
-  const parts = [{ y0: 0, rows: hair.back }, { y0: 0, rows: DOLL_BODY }, ...worn(gear.bottom), ...worn(gear.feet), ...worn(gear.top),
-    { y0: 0, rows: hair.front, from: DOLL_TOP + (hat && hat.part.hides || 0) }, ...worn(gear.head)];
-  const pal = {}; for (const sl in gear) if (gear[sl] && GEAR[gear[sl]].pal) Object.assign(pal, GEAR[gear[sl]].pal);
-  return paintParts(look, parts, pal, walk);
-}
+const dollSprite = G => paintSprite(DOLL_W, DOLL_H, R => { for (let y = 0; y < DOLL_H; y++) for (let x = 0; x < DOLL_W; x++) if (G[y][x]) R(G[y][x].c, x, y); });
 function gearIcon(id) { // one piece on its own, cut to its size: how it lies on the floor
   const g = GEAR[id];
   if (g.staff) return SPR['staff_' + id];
-  const full = paintParts(LOOK, [g.part], g.pal, false), d = full.img.getContext('2d').getImageData(0, 0, DOLL_W, DOLL_H).data;
+  const G = dollGrid({ [g.slot]: id }, 'd', STAND, true);
   let x0 = DOLL_W, y0 = DOLL_H, x1 = 0, y1 = 0;
-  for (let y = 0; y < DOLL_H; y++) for (let x = 0; x < DOLL_W; x++) if (d[(y * DOLL_W + x) * 4 + 3]) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-  return paintSprite(x1 - x0 + 1, y1 - y0 + 1, () => {}, full, x0, y0);
-}
-function shade(hex, k) { // toward a deep plum, k = how much of the colour stays
-  const n = parseInt(hex.slice(1), 16), mix = (c, t) => Math.round(c * k + t * (1 - k));
-  return `rgb(${mix(n >> 16, 0x16)},${mix((n >> 8) & 255, 0x0c)},${mix(n & 255, 0x16)})`;
+  for (let y = 0; y < DOLL_H; y++) for (let x = 0; x < DOLL_W; x++) if (G[y][x]) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  return paintSprite(x1 - x0 + 1, y1 - y0 + 1, () => {}, dollSprite(G), x0, y0);
 }
 const STAFF = ['..kck..', '.kcnnk.', 'kgknkgk', 'kgcnkgk', '.kgngk.', '..kgk..', '..kyk..', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kpPk.', '..kgGk.', '...k...'];
 for (const id in GEAR) if (GEAR[id].staff) SPR['staff_' + id] = paintSprite(7, STAFF.length, R => { const c = Object.assign({ k: '#1e1a26' }, GEAR[id].staff);
@@ -426,7 +620,23 @@ for (const id in GEAR) if (GEAR[id].staff) SPR['staff_' + id] = paintSprite(7, S
 SPR.staff = SPR.staff_crystal;
 for (const id in GEAR) SPR['gear_' + id] = gearIcon(id);
 const HELD_Y = -21; // the staff is held a third of the way up
-function dressHero(gear) { SPR.bunny = paintDoll(LOOK, gear, false); SPR.bunnyWalk = paintDoll(LOOK, gear, true); SPR.staff = SPR['staff_' + gear.weapon]; } // 'bunny' stays the hero's id in the code
+// The hero's sprites for what she wears, a set for each drawn facing: standing, breathing in, blinking and six walk frames.
+const HERO = {};
+function dressHero(gear) {
+  for (const dir of ['d', 'u', 's']) {
+    const mk = pose => dollSprite(dollGrid(gear, dir, pose));
+    HERO[dir] = { stand: mk(STAND), breathe: mk(Object.assign({}, STAND, { bob: 1, hairBob: 0 })), blink: mk(Object.assign({ blink: 1 }, STAND)), walk: [0, 1, 2, 3, 4, 5].map(f => mk(walkPose(dir, f))) };
+  }
+  SPR.bunny = HERO.d.stand; SPR.staff = SPR['staff_' + gear.weapon]; // 'bunny' stays the hero's id in the code
+}
+// The sprite for this moment and how far the body has risen: walking is six frames at 100 ms; standing, she breathes and blinks.
+function heroFrame(h) {
+  const set = HERO[h.dir || 'd'];
+  if (h.downed) return [set.stand, 0];
+  if (h.moving) { const f = Math.floor(h.walkT * 10) % 6; return [set.walk[f], -(h.dir === 's' ? WALK.s : WALK.f)[f].bob]; }
+  if (Math.floor(state.t / 0.4) % 2) return [set.breathe, -1];
+  return [state.t % 3.4 < 0.14 ? set.blink : set.stand, 0];
+}
 dressHero(STARTER);
 SPR.mimic = paintSprite(18, 19, (R, eyes) => { // the lid thrown open: a maw full of teeth
   const L = CHEST_LOOK.box;
@@ -1005,6 +1215,7 @@ function updPlayer(p, dt) {
   } else if (mouseUsed) p.aim = Math.atan2(my / SC + state.cam.y - (p.y - 6), mx / SC + state.cam.x - p.x);
   else if (il) p.aim = Math.atan2(iy, ix);
   p.face = Math.cos(p.aim) < 0 ? -1 : 1;
+  p.dir = Math.abs(Math.cos(p.aim)) >= Math.abs(Math.sin(p.aim)) * 0.9 ? 's' : Math.sin(p.aim) > 0 ? 'd' : 'u'; // four facings: the side is drawn once and mirrored
   if (p.dash > 0) {
     p.dash -= dt;
     moveBody(p, p.ddx * tune.dashSpeed * dt, p.ddy * tune.dashSpeed * dt);
@@ -1863,15 +2074,14 @@ function drawHammer(p) {
 }
 function drawHero(h) {
   if (h.inv > 0 && !h.downed && h.dash <= 0 && Math.floor(state.t * 20) % 2 && h.kind === 'bunny') return;
-  const step = h.moving && !h.downed ? Math.floor(h.walkT * 10) % 2 : 0;
-  const s = h.kind === 'bunny' && step ? SPR.bunnyWalk : SPR[h.kind], bob = step;
+  const [s, bob] = h.kind === 'bunny' ? heroFrame(h) : [SPR[h.kind], h.moving && !h.downed ? Math.floor(h.walkT * 10) % 2 : 0];
   shadow(h.x, h.y, 10);
   if (h.downed) {
     const sx = Math.round(h.x - state.cam.x), sy = Math.round(h.y - state.cam.y - 4);
     w.save(); w.translate(sx, sy); w.rotate(Math.PI / 2 * (h.face || 1)); w.globalAlpha = 0.85; w.drawImage(s.img, -s.w / 2, -s.h / 2); w.restore();
     return;
   }
-  sprAt(s, h.x, h.y - bob, h.face < 0, h.flash > 0);
+  sprAt(s, h.x, h.y - (h.kind === 'bunny' ? 0 : bob), h.face < 0 && (h.kind !== 'bunny' || h.dir === 's'), h.flash > 0); // the doll's frames carry their own rise
   if (h.kind === 'bunny') {
     sprAt(SPR.lantern, h.x - h.face * 5, h.y - DOLL_HAND + 6 - bob, false, false);
     drawHammer(h);
@@ -2310,8 +2520,8 @@ function drawPack() {
   if (!R) { // what is worn: the doll and its five slots
     ctx.imageSmoothingEnabled = false; ctx.drawImage(SPR.bunny.img, ex, 262, DOLL_W * 3, DOLL_H * 3); ctx.imageSmoothingEnabled = true;
     SLOTS.forEach(([sl, nm], i) => { const id = state.gear[sl];
-      text(`${nm}：${id ? GEAR[id].name : '（沒有）'}`, ex + 84, 280 + i * 34, 16, id ? '#fff8e6' : '#8a7a90', 'left');
-      if (id) text(gearText(id), ex + 84, 298 + i * 34, 13, '#c8b8a0', 'left'); });
+      text(`${nm}：${id ? GEAR[id].name : '（沒有）'}`, ex + 104, 280 + i * 34, 16, id ? '#fff8e6' : '#8a7a90', 'left');
+      if (id) text(gearText(id), ex + 104, 298 + i * 34, 13, '#c8b8a0', 'left'); });
   }
   let y = R ? 274 : 460;
   for (const it of state.pack.items) {
@@ -2416,6 +2626,20 @@ function drawCampMenu() {
 
 // ---- Scenes: keep only the day-one screens the brief calls for ----------------------------
 const scenes = {
+  doll: { // the hero alone: each drawn facing standing and through its six walk frames, then two other outfits
+    update(dt) { state.t += dt; },
+    draw() {
+      state.cam.x = 0; state.cam.y = 0;
+      w.fillStyle = '#7cc478'; w.fillRect(0, 0, VW, VH);
+      const sets = [{ head: 'witchhat', top: 'tunic', bottom: 'trousers', feet: 'boots' }, { head: 'helm', top: 'plate', bottom: 'trousers', feet: 'ironboots' }];
+      ['d', 's', 'u'].forEach((d, r) => {
+        const y = 56 + r * 58;
+        [HERO[d].stand, ...HERO[d].walk].forEach((sp, i) => { shadow(20 + i * 34, y, 10); sprAt(sp, 20 + i * 34, y, false, false); });
+        sets.forEach((g, i) => { shadow(264 + i * 34, y, 10); sprAt(dollSprite(dollGrid(g, d, STAND)), 264 + i * 34, y, false, false); });
+      });
+      blitWorld();
+    },
+  },
   figures: {
     update(dt) { state.t += dt; },
     draw() {
